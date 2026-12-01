@@ -1,10 +1,9 @@
 # Status line (Windows): the open items on the agenda of the session's repo, counted by kind, as
 # "N unblocked agent tasks | N blocked agent tasks | N user actions | N user decisions", with the
 # singular noun where N is 1 and a kind with no item left out, then the recommended commit title that
-# practices/commit-title.sh keeps, after " --- ". A title the working state has moved past is marked
-# "(stale) ", and left out on a clean tree, where it most likely named work already committed. Prints
-# nothing outside a git repo, or when there is neither an item nor a title. commit-title.sh runs under
-# the bash on PATH, and without one the title is left out.
+# practices/commit-title.sh keeps, after three em dashes. A title the working state has moved past is
+# left out. Prints nothing outside a git repo, or when there is neither an item nor a title.
+# commit-title.sh runs under the bash on PATH, and without one the title is left out.
 #
 # The agenda is .agent/doc/agenda.md, or agenda/*.md once split. An item is a line opening with
 # "- #<digits> " at column 0. Its tags are the inline-code spans that end the line, so a span inside
@@ -27,25 +26,17 @@ $ItemPattern = '^- #[0-9]+ '
 $TagRunPattern = '((?: +`[^`]*`)+) *$'
 $ItemKinds = 'unblocked agent task', 'blocked agent task', 'user action', 'user decision'
 $CommitTitle = Join-Path $PSScriptRoot '..\practices\commit-title.sh'
-# The user asked for a separator unlike the one between counts: "3 emdashes or something clearly
-# distinguishing the two".
-$TitleSeparator = ' --- '
+# Three em dashes: the user made the separator an exception to the ASCII rule ("8b use emdashes").
+# Built from the code point, since Windows PowerShell reads a script without a byte-order mark as ANSI.
+$TitleSeparator = ' {0} ' -f ([string][char]0x2014 * 3)
 
-# Returns the title part for one line of commit-title.sh output and the tree state (clean or dirty), or
-# nothing.
-function Get-TitlePart($check, $tree) {
+# Returns the title in one line of commit-title.sh output, or nothing when it is stale or absent.
+function Get-TitlePart($check) {
     if ($check -cmatch '^fresh (.*)$') { return $Matches[1] }
-    if ($check -cmatch '^stale (.*)$' -and $tree -ne 'clean') { return "(stale) $($Matches[1])" }
 }
 
 function Join-StatusParts($counts, $title) {
     return (@($counts, $title) | Where-Object { $_ }) -join $TitleSeparator
-}
-
-# Returns clean when git sees no staged, unstaged, or untracked change, else dirty.
-function Get-TreeState($repo) {
-    if (git -C $repo status --porcelain) { return 'dirty' }
-    return 'clean'
 }
 
 # Returns the title part for the repo, or nothing. A failed check costs only the title, never the counts.
@@ -53,9 +44,7 @@ function Find-TitlePart($repo) {
     if (-not (Test-Path -LiteralPath $CommitTitle)) { return }
     $check = try { bash $CommitTitle --repo $repo 2>$null } catch { return }
     if ($LASTEXITCODE -ne 0) { return }
-    # Only a stale title reads the tree state, so the common case skips a git call.
-    $tree = if ($check -match '^stale ') { Get-TreeState $repo } else { 'dirty' }
-    return Get-TitlePart ([string]$check) $tree
+    return Get-TitlePart ([string]$check)
 }
 
 # Returns the status line for the agenda lines given, or nothing when none is an item.

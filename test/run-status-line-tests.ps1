@@ -32,11 +32,13 @@ foreach ($caseLine in Get-Content (Join-Path $PSScriptRoot 'status-line-cases.ts
     Test-Case $expected (Get-StatusLine $agendaLine) "an agenda holding only '$agendaLine'"
 }
 
-Test-Case 'Port the draw path' (Get-TitlePart 'fresh Port the draw path' 'dirty') 'a fresh title shows as is'
-Test-Case '(stale) Port the draw path' (Get-TitlePart 'stale Port the draw path' 'dirty') 'a stale title on a dirty tree is marked'
-Test-Case '' (Get-TitlePart 'stale Port the draw path' 'clean') 'a stale title on a clean tree is left out'
-Test-Case '' (Get-TitlePart '' 'dirty') 'no stored title shows nothing'
-Test-Case '1 user action --- Port the draw path' (Join-StatusParts '1 user action' 'Port the draw path') 'the title follows the counts'
+# The separator the user asked for: three em dashes (U+2014) between spaces.
+$Separator = " $([char]0x2014)$([char]0x2014)$([char]0x2014) "
+
+Test-Case 'Port the draw path' (Get-TitlePart 'fresh Port the draw path') 'a fresh title shows as is'
+Test-Case '' (Get-TitlePart 'stale Port the draw path') 'a stale title is left out'
+Test-Case '' (Get-TitlePart '') 'no stored title shows nothing'
+Test-Case "1 user action${Separator}Port the draw path" (Join-StatusParts '1 user action' 'Port the draw path') 'the title follows the counts after three em dashes'
 Test-Case 'Port the draw path' (Join-StatusParts '' 'Port the draw path') 'a title without counts shows alone'
 Test-Case '1 user action' (Join-StatusParts '1 user action' '') 'counts without a title show alone'
 
@@ -98,11 +100,11 @@ try {
     foreach ($write in 1, 2) {
         bash (Join-Path $TopDir 'claude-code/practices/commit-title.sh') --repo $repo --title 'Port the draw path' | Out-Null
     }
-    Test-Line "$counts --- Port the draw path" (New-Request $repo) 'a fresh title follows the counts'
+    Test-Line "$counts${Separator}Port the draw path" (New-Request $repo) 'a fresh title follows the counts'
     Remove-Item -LiteralPath $notes
     Test-Line $counts (New-Request $repo) 'a stale title on a clean tree is left out'
     [System.IO.File]::WriteAllText($notes, "two`n")
-    Test-Line "$counts --- (stale) Port the draw path" (New-Request $repo) 'a stale title on a dirty tree is marked'
+    Test-Line $counts (New-Request $repo) 'a stale title on a dirty tree is left out'
     Remove-Item -LiteralPath $notes, (Join-Path $repo '.agent\commit-title.txt')
 
     Test-Line '' (New-Request (Join-Path $fixtureDir 'plain')) 'a directory outside any repo shows nothing'

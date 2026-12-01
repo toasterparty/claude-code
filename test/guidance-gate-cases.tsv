@@ -59,4 +59,5 @@ languages/english.md,practices/ownership.md	Edit	/repo/doc/maintainer/ownership.
 
 # Other tools and calls without a path decide nothing
 -	Bash	/repo/.agent/doc/agenda.md
+-	edit	/repo/src/main.c
 -	Write

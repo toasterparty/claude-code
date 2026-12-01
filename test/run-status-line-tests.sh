@@ -33,11 +33,13 @@ while IFS=$'\t' read -r agenda_line expected; do
         "an agenda holding only '$agenda_line'"
 done < "$SCRIPT_DIR/status-line-cases.tsv"
 
-check 'Port the draw path' "$(calc_title_part 'fresh Port the draw path' dirty)" 'a fresh title shows as is'
-check '(stale) Port the draw path' "$(calc_title_part 'stale Port the draw path' dirty)" 'a stale title on a dirty tree is marked'
-check '' "$(calc_title_part 'stale Port the draw path' clean)" 'a stale title on a clean tree is left out'
-check '' "$(calc_title_part '' dirty)" 'no stored title shows nothing'
-check '1 user action --- Port the draw path' "$(join_status_parts '1 user action' 'Port the draw path')" 'the title follows the counts'
+# The separator the user asked for: three em dashes (U+2014) between spaces, written as UTF-8 bytes.
+SEPARATOR=$' \xe2\x80\x94\xe2\x80\x94\xe2\x80\x94 '
+
+check 'Port the draw path' "$(calc_title_part 'fresh Port the draw path')" 'a fresh title shows as is'
+check '' "$(calc_title_part 'stale Port the draw path')" 'a stale title is left out'
+check '' "$(calc_title_part '')" 'no stored title shows nothing'
+check "1 user action${SEPARATOR}Port the draw path" "$(join_status_parts '1 user action' 'Port the draw path')" 'the title follows the counts after three em dashes'
 check 'Port the draw path' "$(join_status_parts '' 'Port the draw path')" 'a title without counts shows alone'
 check '1 user action' "$(join_status_parts '1 user action' '')" 'counts without a title show alone'
 
@@ -96,11 +98,11 @@ printf 'one\n' > "$repo/notes.txt"
 for _ in 1 2; do
     bash "$TOP_DIR/claude-code/practices/commit-title.sh" --repo "$repo" --title 'Port the draw path' > /dev/null
 done
-expect_line "$counts --- Port the draw path" "$(request_for "$repo")" 'a fresh title follows the counts'
+expect_line "$counts${SEPARATOR}Port the draw path" "$(request_for "$repo")" 'a fresh title follows the counts'
 rm "$repo/notes.txt"
 expect_line "$counts" "$(request_for "$repo")" 'a stale title on a clean tree is left out'
 printf 'two\n' > "$repo/notes.txt"
-expect_line "$counts --- (stale) Port the draw path" "$(request_for "$repo")" 'a stale title on a dirty tree is marked'
+expect_line "$counts" "$(request_for "$repo")" 'a stale title on a dirty tree is left out'
 rm "$repo/notes.txt" "$repo/.agent/commit-title.txt"
 
 expect_line '' "$(request_for "$FIXTURE_DIR/plain")" 'a directory outside any repo shows nothing'

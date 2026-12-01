@@ -77,10 +77,17 @@ check 0 "$(in_context "$FIXTURE_DIR/mention.jsonl" "$common_sentinel" "$common_p
 check 0 "$(in_context "$FIXTURE_DIR/mention.jsonl" '' "$common_pattern")" 'a missing file leaves no empty sentinel matching everything'
 check 0 "$(in_context "$FIXTURE_DIR/project-agenda.jsonl" '' "$agenda_pattern")" 'reading the project agenda is not reading the agenda practice'
 check 1 "$(in_context "$FIXTURE_DIR/absent.jsonl" "$common_sentinel" "$common_pattern")" 'an unreadable transcript fails open'
+check 1 "$(in_context "$FIXTURE_DIR" "$common_sentinel" "$common_pattern")" 'a directory as transcript fails open'
+
+# Suspect: the .ps1 twin matches the transcript case-insensitively and counts this read.
+cat >"$FIXTURE_DIR/read-cased.jsonl" <<'EOF'
+{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Read","input":{"file_path":"C:\\Users\\x\\.claude\\Languages\\Common.md"}}]}}
+EOF
+check 0 "$(in_context "$FIXTURE_DIR/read-cased.jsonl" "$common_sentinel" "$common_pattern")" 'a read of common.md under other casing'
 
 run_gate() {
-    jq -cn --arg tool "$1" --arg file_path "$2" --arg transcript "$3" --arg agent_id "${4:-}" \
-        '{tool_name: $tool, tool_input: {file_path: $file_path}, transcript_path: $transcript, agent_id: $agent_id}' \
+    jq -cn --arg tool "$1" --arg path "$2" --arg transcript "$3" --arg agent_id "${4:-}" --arg field "${5:-file_path}" \
+        '{tool_name: $tool, tool_input: {($field): $path}, transcript_path: $transcript, agent_id: $agent_id}' \
         | bash "$HOOK"
 }
 denial_holds() {
@@ -101,6 +108,8 @@ jq -cn --arg text "PreToolUse:Edit hook error: $(run_gate Edit /repo/src/main.c 
     '{type: "user", message: {content: [{type: "tool_result", content: $text}]}}' >"$FIXTURE_DIR/denial.jsonl"
 check '' "$(run_gate Edit /repo/src/main.c "$FIXTURE_DIR/denial.jsonl")" 'the retry after a denial passes'
 check '' "$(run_gate Read /repo/src/main.c "$FIXTURE_DIR/mention.jsonl")" 'a call triggering nothing passes'
+check 1 "$(denial_holds "$(run_gate NotebookEdit /repo/a.py "$FIXTURE_DIR/mention.jsonl" '' notebook_path)" "$common_sentinel")" 'a notebook edit triggers by notebook_path'
+check 1 "$(denial_holds "$(run_gate Grep /repo/.agent "$FIXTURE_DIR/mention.jsonl" '' path)" "$(sentinel_of practices/agent-dir.md)")" 'a search triggers by path'
 
 # A subagent's call names its parent's transcript; only the subagent's own sidechain counts.
 mkdir -p "$FIXTURE_DIR/mention/subagents" "$FIXTURE_DIR/read/subagents"

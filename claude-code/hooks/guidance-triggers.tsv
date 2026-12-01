@@ -1,8 +1,8 @@
 # Path triggers of the guidance files, read by guidance-gate.sh and guidance-gate.ps1. Columns: the
 # tools whose call can trigger, comma-separated; the path pattern; a pattern exempting a path the first
 # one matches, or -; the guidance files the call puts in context, comma-separated and relative to the
-# Claude home. Patterns are extended regexes, matched case-insensitively against the path with `/` as
-# its separator. A row only ever names exact paths and extensions, never a guess at what a file is for,
+# Claude home. Patterns are extended regexes, limited to what bash and .NET read alike, matched
+# case-insensitively against the path with `/` as its separator. A row only ever names exact paths and extensions, never a guess at what a file is for,
 # which is why testing.md and failures.md ride along with common.md on every code edit.
 #
 # A call triggering several rows gets each file once, in table order.

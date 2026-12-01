@@ -1,11 +1,8 @@
 #!/usr/bin/env bash
-# PreToolUse hook (Linux/MacOS): deny a file tool call whose path triggers a guidance file that is not
-# yet in the calling context, per guidance-triggers.tsv. An instruction to read a file before some
-# category of work is a precondition the model has to notice while busy with the work itself, and it
-# misses one often enough to need enforcing here. The denial carries each file's full text and so puts
-# it in context itself: the retry succeeds without a separate read, and each file fires at most once
-# per context. Denying rather than adding context makes the rules apply before the first write, not
-# after it.
+# PreToolUse hook (Linux/MacOS): deny a file tool call whose path triggers a guidance file not yet in
+# the calling context, per guidance-triggers.tsv. A model busy with the work misses a "read X before Y"
+# precondition often enough to need enforcing. The denial carries each file's full text, so the retry
+# passes without a separate read, and the rules apply before the first write rather than after it.
 #
 # Every change here is mirrored in guidance-gate.ps1, and test/guidance-gate-cases.tsv must pass on both.
 
@@ -17,18 +14,21 @@ REASON_HEADER='This call triggers guidance not yet in context. The full text of 
 
 # Prints each guidance file the call triggers, once, in table order.
 find_triggered_guidance() {
-    local tool="$1" path="${2//\\//}" table="${3:-$TRIGGER_TABLE}" tools pattern exempt files
+    # The table's patterns use / as the separator.
+    local tool="$1" path="${2//\\//}" tools pattern exempt files
 
     [[ -n $tool && -n $path ]] || return 0
     while IFS=$'\t' read -r tools pattern exempt files; do
-        files="${files%$'\r'}"
         if [[ -z $tools || $tools == \#* || ",$tools," != *",$tool,"* ]]; then
             continue
         fi
-        if path_matches "$path" "$pattern" && ! { [[ $exempt != - ]] && path_matches "$path" "$exempt"; }; then
-            printf '%s\n' "${files//,/$'\n'}"
+        path_matches "$path" "$pattern" || continue
+        if [[ $exempt != - ]] && path_matches "$path" "$exempt"; then
+            continue
         fi
-    done < "$table" | awk '!seen[$0]++'
+        files="${files%$'\r'}"
+        printf '%s\n' "${files//,/$'\n'}"
+    done < "$TRIGGER_TABLE" | awk '!seen[$0]++'
 }
 
 path_matches() {

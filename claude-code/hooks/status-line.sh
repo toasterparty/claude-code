@@ -2,9 +2,8 @@
 # Status line (Linux/MacOS): the open items on the agenda of the session's repo, counted by kind, as
 # "N unblocked agent tasks | N blocked agent tasks | N user actions | N user decisions", with the
 # singular noun where N is 1 and a kind with no item left out, then the recommended commit title that
-# practices/commit-title.sh keeps, after " --- ". A title the working state has moved past is marked
-# "(stale) ", and left out on a clean tree, where it most likely named work already committed. Prints
-# nothing outside a git repo, or when there is neither an item nor a title.
+# practices/commit-title.sh keeps, after three em dashes. A title the working state has moved past is
+# left out. Prints nothing outside a git repo, or when there is neither an item nor a title.
 #
 # The agenda is .agent/doc/agenda.md, or agenda/*.md once split. An item is a line opening with
 # "- #<digits> " at column 0. Its tags are the inline-code spans that end the line, so a span inside
@@ -24,18 +23,16 @@ ITEM_PATTERN='^- #[0-9]+ '
 TAG_RUN_PATTERN='(( +`[^`]*`)+) *$'
 ITEM_KINDS=('unblocked agent task' 'blocked agent task' 'user action' 'user decision')
 COMMIT_TITLE="$(dirname -- "${BASH_SOURCE[0]}")/../practices/commit-title.sh"
-# The user asked for a separator unlike the one between counts: "3 emdashes or something clearly
-# distinguishing the two".
-TITLE_SEPARATOR=' --- '
+# Three em dashes, UTF-8 encoded: the user made the separator an exception to the ASCII rule ("8b use
+# emdashes"). Spelled as bytes so the line prints the same under any locale.
+EM_DASH=$'\xe2\x80\x94'
+TITLE_SEPARATOR=" $EM_DASH$EM_DASH$EM_DASH "
 
-# Prints the title part for one line of commit-title.sh output and the tree state (clean or dirty), or
-# nothing.
+# Prints the title in one line of commit-title.sh output, or nothing when it is stale or absent.
 calc_title_part() {
-    local check="$1" tree="$2"
-    case "$check" in
-        'fresh '*) printf '%s' "${check#fresh }" ;;
-        'stale '*) [[ $tree == clean ]] || printf '(stale) %s' "${check#stale }" ;;
-    esac
+    local check="$1"
+    [[ $check == 'fresh '* ]] || return 0
+    printf '%s' "${check#fresh }"
 }
 
 join_status_parts() {
@@ -43,25 +40,12 @@ join_status_parts() {
     printf '%s%s%s' "$counts" "${counts:+${title:+$TITLE_SEPARATOR}}" "$title"
 }
 
-# Prints clean when git sees no staged, unstaged, or untracked change, else dirty.
-fetch_tree_state() {
-    if [[ -n $(git -C "$1" status --porcelain) ]]; then
-        printf dirty
-        return
-    fi
-    printf clean
-}
-
 # Prints the title part for the repo, or nothing. A failed check costs only the title, never the counts.
 fetch_title_part() {
-    local repo="$1" check tree=dirty
+    local repo="$1" check
     [[ -f $COMMIT_TITLE ]] || return 0
     check="$(bash "$COMMIT_TITLE" --repo "$repo" 2>/dev/null)" || return 0
-    # Only a stale title reads the tree state, so the common case skips a git call.
-    if [[ $check == 'stale '* ]]; then
-        tree="$(fetch_tree_state "$repo")"
-    fi
-    calc_title_part "$check" "$tree"
+    calc_title_part "$check"
 }
 
 # Prints the status line for the agenda lines given as arguments, or nothing when none is an item.

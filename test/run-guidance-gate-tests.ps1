@@ -68,16 +68,16 @@ try {
         '{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Read","input":{"file_path":"/repo/src/main.c"}}]}}'
         '{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Grep","input":{"path":"/repo/languages","pattern":"common.md"}}]}}'
     )
-    # A shell read leaves the file's text in a tool_result, never a file_path.
+    # A shell read leaves the file's text in a tool_result, never a file_path. Windows PowerShell 5.1
+    # escapes ' < > & where Claude Code writes them verbatim, which would hide a sentinel holding one.
     function ConvertTo-ToolResultLine($text) {
-        return ConvertTo-Json @{ type = 'user'; message = @{ content = @(@{ type = 'tool_result'; content = $text }) } } -Depth 5 -Compress
+        $line = ConvertTo-Json @{ type = 'user'; message = @{ content = @(@{ type = 'tool_result'; content = $text }) } } -Depth 5 -Compress
+        return [regex]::Replace($line, '\\u00(27|3c|3e|26)', { [string][char][Convert]::ToInt32($args[0].Groups[1].Value, 16) })
     }
     $cat = Write-Fixture 'cat.jsonl' (ConvertTo-ToolResultLine (Get-Content -LiteralPath (Join-Path $ClaudeHome 'languages/common.md') -Raw))
 
     function Test-InContext($transcript, $sentinel, $pattern, $agentId = '') {
-        $lines = Get-ContextLines $transcript $agentId
-        if ($null -eq $lines) { return $true }
-        return Test-LinesHoldGuidance $lines $sentinel $pattern
+        return Test-GuidanceInContext (Get-ContextText $transcript $agentId) $sentinel $pattern
     }
     Test-Case $true (Test-InContext $read $commonSentinel $commonPattern) 'a Windows read of common.md'
     Test-Case $true (Test-InContext $cat $commonSentinel $commonPattern) 'common.md read through a shell'
@@ -85,9 +85,14 @@ try {
     Test-Case $false (Test-InContext $mention '' $commonPattern) 'a missing file leaves no empty sentinel matching everything'
     Test-Case $false (Test-InContext $projectAgenda '' $agendaPattern) 'reading the project agenda is not reading the agenda practice'
     Test-Case $true (Test-InContext (Join-Path $fixtureDir 'absent.jsonl') $commonSentinel $commonPattern) 'an unreadable transcript fails open'
+    Test-Case $true (Test-InContext $fixtureDir $commonSentinel $commonPattern) 'a directory as transcript fails open'
 
-    function Invoke-Gate($tool, $filePath, $transcript, $agentId = '') {
-        $request = ConvertTo-Json @{ tool_name = $tool; tool_input = @{ file_path = $filePath }; transcript_path = $transcript; agent_id = $agentId } -Compress
+    # Suspect: the .sh twin matches the transcript case-sensitively and does not count this read.
+    $readCased = Write-Fixture 'read-cased.jsonl' '{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Read","input":{"file_path":"C:\\Users\\x\\.claude\\Languages\\Common.md"}}]}}'
+    Test-Case $true (Test-InContext $readCased $commonSentinel $commonPattern) 'a read of common.md under other casing'
+
+    function Invoke-Gate($tool, $path, $transcript, $agentId = '', $field = 'file_path') {
+        $request = ConvertTo-Json @{ tool_name = $tool; tool_input = @{ $field = $path }; transcript_path = $transcript; agent_id = $agentId } -Compress
         return Invoke-Hook $Hook $request
     }
     function Test-DenialHolds($output, $sentinel) {
@@ -107,6 +112,8 @@ try {
     $denied = Write-Fixture 'denial.jsonl' (ConvertTo-ToolResultLine "PreToolUse:Edit hook error: $reason")
     Test-Case '' (Invoke-Gate 'Edit' '/repo/src/main.c' $denied) 'the retry after a denial passes'
     Test-Case '' (Invoke-Gate 'Read' '/repo/src/main.c' $mention) 'a call triggering nothing passes'
+    Test-Case $true (Test-DenialHolds (Invoke-Gate 'NotebookEdit' '/repo/a.py' $mention '' 'notebook_path') $commonSentinel) 'a notebook edit triggers by notebook_path'
+    Test-Case $true (Test-DenialHolds (Invoke-Gate 'Grep' '/repo/.agent' $mention '' 'path') (Get-SentinelOf 'practices/agent-dir.md')) 'a search triggers by path'
 
     # A subagent's call names its parent's transcript; only the subagent's own sidechain counts.
     foreach ($pair in @(@('mention', 'read'), @('read', 'mention'))) {
