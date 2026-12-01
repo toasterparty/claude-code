@@ -69,9 +69,9 @@ try {
 - #5 Decide the reticle color `User Decision` `open @8464ba4`
 
 '@.Replace("`r`n", "`n"))
-    Test-Line '2 unblocked agent tasks | 1 blocked agent task | 0 user actions | 2 user decisions' `
-        (New-Request $repo) 'counts above 1 and 0 take the plural noun, a count of 1 the singular'
-    Test-Line '2 unblocked agent tasks | 1 blocked agent task | 0 user actions | 2 user decisions' `
+    Test-Line '2 unblocked agent tasks | 1 blocked agent task | 2 user decisions' `
+        (New-Request $repo) 'a count above 1 takes the plural noun, 1 the singular, and a kind with no item is left out'
+    Test-Line '2 unblocked agent tasks | 1 blocked agent task | 2 user decisions' `
         (New-Request (Join-Path $repo 'sub')) 'a subdirectory shows the counts of the repo root agenda'
     # A split agenda keeps unsplit sections in index.md. The section file has CRLF line ends, which
     # must not hide the tag that ends a line.
@@ -88,7 +88,7 @@ try {
     git init -q $accentedRepo
     New-Item -ItemType Directory -Path (Join-Path $accentedRepo 'sub'), (Join-Path $accentedRepo '.agent\doc') | Out-Null
     [System.IO.File]::WriteAllText((Join-Path $accentedRepo '.agent\doc\agenda.md'), "- #1 Port the draw path`n")
-    Test-Line '1 unblocked agent task | 0 blocked agent tasks | 0 user actions | 0 user decisions' `
+    Test-Line '1 unblocked agent task' `
         (New-Request (Join-Path $accentedRepo 'sub')) 'a subdirectory of a non-ASCII repo shows the root agenda'
 
     # The 5-hour usage the session reserve reads, cached in the Claude home the status line runs from.

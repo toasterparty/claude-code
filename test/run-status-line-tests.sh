@@ -68,9 +68,9 @@ cat > "$doc_dir/agenda.md" <<'EOF'
 - #4 Decide whether the pause screen draws premultiplied `User Decision`
 - #5 Decide the reticle color `User Decision` `open @8464ba4`
 EOF
-expect_line '2 unblocked agent tasks | 1 blocked agent task | 0 user actions | 2 user decisions' \
-    "$(request_for "$repo")" 'counts above 1 and 0 take the plural noun, a count of 1 the singular'
-expect_line '2 unblocked agent tasks | 1 blocked agent task | 0 user actions | 2 user decisions' \
+expect_line '2 unblocked agent tasks | 1 blocked agent task | 2 user decisions' \
+    "$(request_for "$repo")" 'a count above 1 takes the plural noun, 1 the singular, and a kind with no item is left out'
+expect_line '2 unblocked agent tasks | 1 blocked agent task | 2 user decisions' \
     "$(request_for "$repo/sub")" 'a subdirectory shows the counts of the repo root agenda'
 # A split agenda keeps unsplit sections in index.md. The section file has CRLF line ends, which
 # must not hide the tag that ends a line.
@@ -87,7 +87,7 @@ accented_repo="$FIXTURE_DIR/repo-caf"$'\xc3\xa9'
 git init -q "$accented_repo"
 mkdir -p "$accented_repo/sub" "$accented_repo/.agent/doc"
 printf -- '- #1 Port the draw path\n' > "$accented_repo/.agent/doc/agenda.md"
-expect_line '1 unblocked agent task | 0 blocked agent tasks | 0 user actions | 0 user decisions' \
+expect_line '1 unblocked agent task' \
     "$(request_for "$accented_repo/sub")" 'a subdirectory of a non-ASCII repo shows the root agenda'
 
 # The 5-hour usage the session reserve reads, cached in the Claude home the status line runs from.

@@ -6,6 +6,7 @@ $ErrorActionPreference = 'Stop'
 $TopDir = Split-Path -Parent $PSScriptRoot
 $Hook = Join-Path $TopDir 'claude-code\hooks\session-reserve.ps1'
 . $Hook -LibraryOnly
+. (Join-Path $PSScriptRoot 'hook-process.ps1')
 
 # The parse cases are in US Pacific time, as /usage prints its reset in the machine's zone.
 $Pacific = [System.TimeZoneInfo]::FindSystemTimeZoneById('Pacific Standard Time')
@@ -183,7 +184,7 @@ try {
     # CLAUDE_CODE_ENTRYPOINT Claude Code gives the hook: cli in an interactive session, sdk-cli under -p.
     function Get-HookContext($request, $entrypoint = 'cli') {
         $env:CLAUDE_CODE_ENTRYPOINT = $entrypoint
-        $output = ($request | powershell -NoProfile -NonInteractive -File $deployedHook) -join ''
+        $output = Invoke-Hook $deployedHook $request
         if (-not $output) { return '' }
         return ($output | ConvertFrom-Json).hookSpecificOutput.additionalContext
     }
@@ -228,10 +229,11 @@ try {
     Test-Case $reserveNotice (Get-HookContext (New-ToolCall 's1')) 'end to end: once the exemption ends, a window past the threshold pauses the session again'
 
     # A batch of read-only Bash calls runs at once, so the hooks of several calls by one agent may each
-    # find its marker absent.
+    # find its marker absent. Started by hand rather than through Invoke-Hook, which waits for each.
     $calls = foreach ($i in 1..8) {
         $start = [System.Diagnostics.ProcessStartInfo]::new('powershell', "-NoProfile -NonInteractive -File `"$deployedHook`"")
         $start.UseShellExecute = $false
+        $start.CreateNoWindow = $true
         $start.RedirectStandardInput = $true
         $start.RedirectStandardOutput = $true
         $call = [System.Diagnostics.Process]::Start($start)
@@ -280,8 +282,8 @@ try {
     New-Item -ItemType Directory -Path (Join-Path $sessions 'stale') | Out-Null
     Set-ModifiedAt (Join-Path $sessions 'stale') ($now - 90000)
     $refresh ='{"hook_event_name":"PostToolUse","session_id":"s6","tool_name":"Bash"}'
-    Test-Case '' (($refresh | powershell -NoProfile -NonInteractive -File $deployedPoll) -join '') 'refresh: prints nothing'
-    Test-Case '' (($refresh | powershell -NoProfile -NonInteractive -File $deployedPoll) -join '') 'refresh: prints nothing the second time'
+    Test-Case '' (Invoke-Hook $deployedPoll $refresh) 'refresh: prints nothing'
+    Test-Case '' (Invoke-Hook $deployedPoll $refresh) 'refresh: prints nothing the second time'
     Test-Case 'args=--model haiku --settings "{\"disableAllHooks\":true}" -p /usage session= config=C:\fixture\home' `
         ((Get-Content -LiteralPath $claudeLog) -join "`n") 'refresh: a stale cache runs claude once, with no hooks, keeping only CLAUDE_CONFIG_DIR'
     Test-Case 27 (Split-UsageLine (Get-FileLine (Join-Path $state 'usage'))).Pct 'refresh: the report lands in the cache'

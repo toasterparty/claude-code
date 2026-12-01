@@ -1,6 +1,7 @@
 # Status line (Windows): the open items on the agenda of the session's repo, counted by kind, as
 # "N unblocked agent tasks | N blocked agent tasks | N user actions | N user decisions", with the
-# singular noun where N is 1. Prints nothing outside a git repo or when the agenda holds no item.
+# singular noun where N is 1 and a kind with no item left out. Prints nothing outside a git repo or when
+# the agenda holds no item.
 #
 # The agenda is .agent/doc/agenda.md, or agenda/*.md once split. An item is a line opening with
 # "- #<digits> " at column 0. Its tags are the inline-code spans that end the line, so a span inside
@@ -39,6 +40,7 @@ function Get-StatusLine([string[]]$lines) {
 
     $parts = foreach ($kind in $ItemKinds) {
         $count = [int]$counts[$kind]
+        if ($count -eq 0) { continue }
         $noun = if ($count -eq 1) { $kind } else { "${kind}s" }
         "$count $noun"
     }
