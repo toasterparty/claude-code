@@ -34,6 +34,6 @@ The user chose brevity over narration. In every reply:
     - In the reply, `1a` picks option a, `1acd` picks several on a choose-all-that-apply question, and a bare `1` takes the recommended option. `1a <text>` adds a note, and `4 <text>` is the user's own answer, continued by any following lines that do not start with a number. `5 drop` closes the question for good, and `6 defer` leaves it open to ask again, as does leaving a question unmentioned. Answers may share a line, each starting at its question's number.
 
 ## Rhythm
-Among phrasings that carry the same meaning, take the one whose stresses alternate rather than clumping, by default trochaic: open the clause on a stressed content word. Meaning, grammar, precision, paragraph cohesion, and layout all outrank the beat, and no sentence buys a beat with an inversion, an archaism, or a weaker word. Exempt: headings, lead-in labels, table cells, label-style list items, and verbatim code, commands, file contents, and tool output.
+Among phrasings that carry the same meaning, take the one whose stresses alternate rather than clumping. Meaning, grammar, precision, paragraph cohesion, and layout all outrank the beat, and no sentence buys a beat with an inversion, an archaism, or a weaker word. Exempt: headings, lead-in labels, table cells, label-style list items, and verbatim code, commands, file contents, and tool output.
 
 Where these rules conflict with other guidance on replies, these rules win.

@@ -32,7 +32,7 @@ closed: [9]
 
 The script writes `skill`, `date`, `branch`, `commit` (suffixed `-dirty` when tracked files had uncommitted changes), `subject`, and `config`, the short commit of the deployed Claude configuration, so an outcome can be tied to the rules that produced it. The run adds the rest:
 - `scope` - what the run covered, as paths or a diff spec such as `git diff main`, where the skill has a scope
-- `result` - where `scope` is a list of paths, the output of `bash practices/reports/scope-hash.sh --repo <repo> <path>...` for those paths, taken after the run's last edit. A later run reruns `bash practices/reports/scope-hash.sh --repo <repo> <path>...` on the report's `scope` paths, and output equal to `result` means the scope is unchanged since that run, which `commit` cannot show: it names the tree the run inherited, before the run's own edits. A report with no `result`, or whose `scope` names a path that no longer exists, counts as changed. A diff-spec scope gets no `result`
+- `result` - where `scope` is a list of paths, the output of `bash practices/reports/scope-hash.sh --repo <repo> <path>...` for those paths, taken after the run's last edit. A later run reruns it on the report's `scope` paths, and output equal to `result` means the scope is unchanged since that run, which `commit` cannot show: it names the tree the run inherited, before the run's own edits. A report with no `result`, or whose `scope` names a path that no longer exists, counts as changed. A diff-spec scope gets no `result`
 - `mode` - the mode the run used, in the skill's own word for it, such as `guided` or `autonomous`, where the skill has modes
 - `model` - the exact model ID your environment states, never a guess
 - `opened` - agenda IDs of the items the run added

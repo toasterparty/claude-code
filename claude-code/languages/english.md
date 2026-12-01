@@ -27,4 +27,4 @@ Before writing one of these, also read its file:
 - Dates and times in ISO 8601: `2026-10-09`, `2026-10-09T14:30`.
 
 ## Audit
-Before reporting done, reread every artifact the session wrote and cut what fails the rules above. Opus and above hand the pass to an Opus subagent on fresh context for an artifact over 100 lines that can be judged without the session's history. On a complex task, expect the pass to end near two thirds of the starting length: cut the section that restates another, and the detail that survived only because it was expensive to learn.
+Before reporting done, reread every artifact the session wrote and cut what fails the rules above. Opus and above hand the pass to an Opus subagent on fresh context for an artifact over 100 lines that can be judged without the session's history. On a complex task, expect the first sweep over new prose to end near two thirds of the starting length: cut the section that restates another, and the detail that survived only because it was expensive to learn. A later sweep over prose already audited has no length target, and cuts only what fails the rules.

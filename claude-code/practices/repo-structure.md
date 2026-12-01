@@ -24,7 +24,7 @@ doc/maintainer/ownership.md    who holds each role, opt-in: see practices/owners
 | --- | --- | --- |
 | `app-client` | `https://github.com/org/app-client.git` | Calls this server's REST API |
 
-- Agent instructions go in an untracked `.agent/AGENTS.md`, not a tracked root `AGENTS.md`. Starting a green-field project counts as the user asking for it. Keep it to references: each line names a tracked doc under `doc/` and when to read it, plus the few facts only an agent needs. Knowledge a human maintainer would also need goes in the tracked doc, so one copy serves both readers and none drifts.
+- Agent instructions go in an untracked `.agent/AGENTS.md`. Starting a green-field project counts as the user asking for it. Whether a repository also tracks a root `AGENTS.md` is the user's call alone, so never create one or move instructions into it unasked. Keep it to references: each line names a tracked doc under `doc/` and when to read it, plus the few facts only an agent needs. Knowledge a human maintainer would also need goes in the tracked doc, so one copy serves both readers and none drifts.
 
 ## Ignore files
 - Ignore only what the project actually generates, never a template's boilerplate list.

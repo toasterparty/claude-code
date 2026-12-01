@@ -1,4 +1,6 @@
 # Common
+A repository's own conventions outrank this file and the language's own file: its style guide, linter config, or consistent existing practice. These files govern a new project and whatever a repository leaves open, because code that breaks its repository's convention reads as a second author's.
+
 Before writing a test, read `practices/testing.md`. Before writing teardown or an error, warning, or failure message, read `practices/failures.md`.
 
 - Prefer no comment: names, types, and structure carry the meaning. A comment earns its place only by stating a constraint the code cannot show, and never narrates a change or addresses the reviewer

@@ -34,7 +34,7 @@ Monitor: filter to the lines that mean done or failed, never progress lines. Eve
 # Guidance files
 Read each file below on its trigger, once per session and again after a compaction drops it. Paths in this file and in every guidance file are relative to this file's directory:
 - `languages/english.md`: before first writing a `.md` file or any other prose that outlives the session (comments, docstrings, user-facing strings, `outbox/` deliverables, reports)
-- `languages/common.md`, plus the language's own file among `languages/{bash,c,make,python}.md`: on the code rule in AI Rules. No other language has a file
+- `languages/common.md`, plus the language's own file: on the code rule in AI Rules, which lists the languages that have one
 - `practices/decisions.md`: before putting a decision to the user, and before deciding one yourself while the user is away
 - `practices/ownership.md`: before creating or editing a project's ownership doc (`doc/maintainer/ownership.md`), and, in a repo that has one, before deciding who makes a decision
 - `practices/plans.md`: before writing a plan another agent will execute, in a file or a subagent prompt, and before executing a plan the user wrote
