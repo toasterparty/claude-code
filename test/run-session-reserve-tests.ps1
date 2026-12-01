@@ -45,6 +45,15 @@ foreach ($caseLine in Get-Content (Join-Path $PSScriptRoot 'session-reserve-case
             $decision = if (Test-PollDue $fields[1] (ConvertFrom-Dash $fields[2]) (ConvertFrom-Dash $fields[3])) { 'due' } else { 'skip' }
             Test-Case $fields[4] $decision "poll at $($fields[1]) with usage='$($fields[2])' polled_at=$($fields[3])"
         }
+        'merge' {
+            Test-Case $fields[3] (Get-MergedUsage (ConvertFrom-Dash $fields[1]) $fields[2]) `
+                "merge of '$($fields[2])' into '$($fields[1])'"
+        }
+        'prune' {
+            $decision = if (Test-SessionStale $fields[1] $fields[2] (ConvertFrom-Dash $fields[3]) (ConvertFrom-Dash $fields[4])) { 'stale' } else { 'keep' }
+            Test-Case $fields[5] $decision `
+                "prune at $($fields[1]) of a directory changed at $($fields[2]) with hibernate=$($fields[3]) exempt=$($fields[4])"
+        }
         'parse' {
             Test-Case (ConvertFrom-Dash $fields[3]) (Get-UsageFromReport $fields[2].Replace('{middot}', $MiddleDot) $fields[1] $Pacific) `
                 "parse at $($fields[1]) of '$($fields[2])'"
@@ -114,6 +123,47 @@ try {
     Test-Case '1796079000 20 1796092200' (Get-FileLine (Join-Path $state 'usage')) 'a poll that times out leaves the cache as it was'
     Update-UsageCache $state 1796079660
     Test-Case 4 $pollCount 'a poll that timed out waits out the interval'
+
+    function Get-UsageReport {
+        return "Current session: 27% used $MiddleDot resets Nov 30, 6:30pm (America/Los_Angeles)"
+    }
+    $state = Join-Path $fixtureDir 'stored-higher'
+    Write-StateLine (Join-Path $state 'usage') "1796079000 30 $localResetsAt"
+    Update-UsageCache $state 1796079600
+    Test-Case "1796079600 30 $localResetsAt" (Get-FileLine (Join-Path $state 'usage')) 'a poll reading lower than the cache in its window keeps the cache'
+
+    # Returns the names of the session directories under a state directory.
+    function Get-SessionNames($stateDir) {
+        $dir = Join-Path $stateDir 'sessions'
+        return (@([System.IO.Directory]::GetDirectories($dir) | ForEach-Object { Split-Path -Leaf $_ } | Sort-Object -CaseSensitive) -join ' ')
+    }
+
+    function Set-ModifiedAt($path, $epoch) {
+        $time = [System.DateTimeOffset]::FromUnixTimeSeconds($epoch).UtcDateTime
+        if ([System.IO.Directory]::Exists($path)) { [System.IO.Directory]::SetLastWriteTimeUtc($path, $time) }
+        else { [System.IO.File]::SetLastWriteTimeUtc($path, $time) }
+    }
+
+    $state = Join-Path $fixtureDir 'prune'
+    $sessions = Join-Path $state 'sessions'
+    $pruneNow = 1796079600
+    $staleAt = $pruneNow - 90000
+    Write-StateLine (Join-Path $sessions 'old\main.notice') 'reserve'
+    Write-StateLine (Join-Path $sessions 'prompt\hibernate') 'prompt'
+    Write-StateLine (Join-Path $sessions 'rewritten\main.notice') 'reserve'
+    foreach ($path in 'old\main.notice', 'old', 'prompt\hibernate', 'prompt', 'rewritten') {
+        Set-ModifiedAt (Join-Path $sessions $path) $staleAt
+    }
+    Set-ModifiedAt (Join-Path $sessions 'rewritten\main.notice') ($pruneNow - 3600)
+    Remove-StaleSessions $state $pruneNow
+    Test-Case 'prompt rewritten' (Get-SessionNames $state) 'prune: removes a stale directory, keeps a pause to come and a file rewritten in place'
+    Test-Case $pruneNow (Get-FileLine (Join-Path $state 'pruned_at')) 'prune: records when it ran'
+    New-Item -ItemType Directory -Path (Join-Path $sessions 'later') | Out-Null
+    Set-ModifiedAt (Join-Path $sessions 'later') $staleAt
+    Remove-StaleSessions $state ($pruneNow + 60)
+    Test-Case 'later prompt rewritten' (Get-SessionNames $state) 'prune: runs at most once per interval'
+    Remove-StaleSessions $state ($pruneNow + 86400)
+    Test-Case 'prompt' (Get-SessionNames $state) 'prune: runs again once the interval passes'
 
     # The hook end to end under Windows PowerShell, as install.ps1 registers it, deployed into a Claude
     # home of its own with hibernate.sh and the .sh twin it sources, on the real clock.
@@ -227,12 +277,16 @@ try {
     $env:CLAUDE_CONFIG_DIR = 'C:\fixture\home'
     Write-StateLine (Join-Path $state 'usage') "$($now - 600) 20 $resetsAt"
     Remove-Item -LiteralPath (Join-Path $state 'polled_at') -ErrorAction SilentlyContinue
-    $refresh = '{"hook_event_name":"PostToolUse","session_id":"s6","tool_name":"Bash"}'
+    New-Item -ItemType Directory -Path (Join-Path $sessions 'stale') | Out-Null
+    Set-ModifiedAt (Join-Path $sessions 'stale') ($now - 90000)
+    $refresh ='{"hook_event_name":"PostToolUse","session_id":"s6","tool_name":"Bash"}'
     Test-Case '' (($refresh | powershell -NoProfile -NonInteractive -File $deployedPoll) -join '') 'refresh: prints nothing'
     Test-Case '' (($refresh | powershell -NoProfile -NonInteractive -File $deployedPoll) -join '') 'refresh: prints nothing the second time'
     Test-Case 'args=--model haiku --settings "{\"disableAllHooks\":true}" -p /usage session= config=C:\fixture\home' `
         ((Get-Content -LiteralPath $claudeLog) -join "`n") 'refresh: a stale cache runs claude once, with no hooks, keeping only CLAUDE_CONFIG_DIR'
     Test-Case 27 (Split-UsageLine (Get-FileLine (Join-Path $state 'usage'))).Pct 'refresh: the report lands in the cache'
+    Test-Case $false (Test-Path (Join-Path $sessions 'stale')) 'refresh: prunes a stale session directory'
+    Test-Case $true (Test-Path (Join-Path $sessions 's1')) 'refresh: keeps a live session directory'
 }
 finally {
     foreach ($name in $savedEnv.Keys) {

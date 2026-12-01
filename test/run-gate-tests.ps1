@@ -4,6 +4,7 @@ $ErrorActionPreference = 'Stop'
 $TopDir = Split-Path -Parent $PSScriptRoot
 $Hook = Join-Path $TopDir 'claude-code\hooks\permission-gate.ps1'
 . $Hook -LibraryOnly
+. (Join-Path $PSScriptRoot 'hook-process.ps1')
 
 $total = 0
 $failed = 0
@@ -39,10 +40,11 @@ $requests = @(
     @{ json = '{"tool_name":"Bash","tool_input":{"command":"grep -n ''while sleep'' notes.md"}}'; decision = 'allow'; reason = $ReasonAllow }
     @{ json = '{"tool_name":"Bash","tool_input":{"command":"for f in *.md; do wc -l $f; done"}}'; decision = 'allow'; reason = $ReasonAllow }
     @{ json = '{"tool_name":"AskUserQuestion","tool_input":{"questions":[{"question":"Which cache?","header":"Cache","options":[{"label":"Local","description":"x"},{"label":"Shared","description":"y"}],"multiSelect":false}]}}'; decision = 'deny'; reason = $ReasonAskUserQuestion }
+    @{ json = "{`"tool_name`":`"Bash`",`"tool_input`":{`"command`":`"echo caf$([char]0xE9) $([char]0x2014) && git push`"}}"; decision = 'deny'; reason = $ReasonGit }
 )
 foreach ($request in $requests) {
     $total++
-    $output = ($request.json | pwsh -NoProfile -File $Hook | ConvertFrom-Json).hookSpecificOutput
+    $output = (Invoke-Hook $Hook $request.json | ConvertFrom-Json).hookSpecificOutput
     if ($output.hookEventName -ne 'PreToolUse' -or $output.permissionDecision -ne $request.decision -or
         $output.permissionDecisionReason -ne $request.reason) {
         $failed++

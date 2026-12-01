@@ -90,6 +90,8 @@ function Get-DenialReason($englishText) {
 }
 
 function Invoke-ProseGate {
+    # Claude Code exchanges hook JSON as UTF-8, but starts a hook on the OEM code page (437 in the US).
+    [Console]::InputEncoding = [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
     $request = [Console]::In.ReadToEnd() | ConvertFrom-Json
     $filePath = if ($request.tool_input -and $request.tool_input.PSObject.Properties['file_path']) { [string]$request.tool_input.file_path } else { '' }
     $englishText = try { Get-Content -LiteralPath $EnglishPath -Raw -ErrorAction Stop } catch { '' }

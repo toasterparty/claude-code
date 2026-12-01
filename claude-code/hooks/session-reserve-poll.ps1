@@ -1,7 +1,9 @@
 # Session reserve poll (Windows): the async PostToolUse registration, which keeps the up to $PollTimeoutS
 # `claude -p /usage` call off the tool call. Refreshes the usage cache when a poll is due, as in a headless
-# run, which has no status line to keep it fresh. A script apart from session-reserve.ps1, so it never
-# parses its input, which costs every tool call 90 ms under Windows PowerShell.
+# run, which has no status line to keep it fresh, and prunes stale session directories. A script apart
+# from session-reserve.ps1, so it never parses its input, which costs every tool call 90 ms under Windows
+# PowerShell. It runs after edits too, so a headless session that mostly edits still keeps the cache
+# fresh.
 #
 # Every change here is mirrored in session-reserve-poll.sh, and test/run-session-reserve-tests.* assert both.
 $ErrorActionPreference = 'Stop'
@@ -9,4 +11,6 @@ $ErrorActionPreference = 'Stop'
 
 # Drained unread, so Claude Code's write of the hook input never fails.
 [void][Console]::In.ReadToEnd()
-Update-UsageCache $ReserveStateDir ([System.DateTimeOffset]::UtcNow.ToUnixTimeSeconds())
+$now = [System.DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+Update-UsageCache $ReserveStateDir $now
+Remove-StaleSessions $ReserveStateDir $now

@@ -82,6 +82,13 @@ expect_line '2 unblocked agent tasks | 1 blocked agent task | 2 user actions | 2
     "$(request_for "$repo")" 'a split agenda counts the items of the index and every section file'
 expect_line '' "$(request_for "$FIXTURE_DIR/plain")" 'a directory outside any repo shows nothing'
 expect_line '' '{"model":{"display_name":"Opus"}}' 'a request without a workspace shows nothing'
+# A non-ASCII repo root, which the .ps1 twin has to read from git output intact.
+accented_repo="$FIXTURE_DIR/repo-caf"$'\xc3\xa9'
+git init -q "$accented_repo"
+mkdir -p "$accented_repo/sub" "$accented_repo/.agent/doc"
+printf -- '- #1 Port the draw path\n' > "$accented_repo/.agent/doc/agenda.md"
+expect_line '1 unblocked agent task | 0 blocked agent tasks | 0 user actions | 0 user decisions' \
+    "$(request_for "$accented_repo/sub")" 'a subdirectory of a non-ASCII repo shows the root agenda'
 
 # The 5-hour usage the session reserve reads, cached in the Claude home the status line runs from.
 home="$FIXTURE_DIR/home"
@@ -96,6 +103,11 @@ after="$(date +%s)"
 read -r fetched_at cached_usage < "$home/session-reserve/usage"
 check '23 1738425600' "$cached_usage" 'usage: the 5-hour window is cached, its percentage rounded down'
 check 1 "$((fetched_at >= before && fetched_at <= after))" 'usage: the cache records when the status line wrote it'
+echo '1 60 1738425600' > "$home/session-reserve/usage"
+printf '%s' "$usage_request" | bash "$home/hooks/status-line.sh" > /dev/null
+read -r fetched_at cached_usage < "$home/session-reserve/usage"
+check '60 1738425600' "$cached_usage" 'usage: a lower reading in the cached window leaves the higher one'
+check 1 "$((fetched_at >= before))" 'usage: a lower reading kept out still refreshes the cache time'
 echo '1 50 2' > "$home/session-reserve/usage"
 printf '%s' "$(request_for "$repo")" | bash "$home/hooks/status-line.sh" > /dev/null
 check '1 50 2' "$(cat "$home/session-reserve/usage")" 'usage: a request without rate limits leaves the cache alone'

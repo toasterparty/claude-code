@@ -32,7 +32,7 @@ A scope too large to carry through every step is cut to a slice, and the report'
 
 Mode is whether the pass may stop for the user. A mode given with the invocation (`guided` or `autonomous`, in any wording) is used as-is, and `guided-fix` and `autonomous-fix`, which older skills and agenda items may still pass, mean `guided` and `autonomous`. Otherwise ask for it without a recommendation, in the same questionnaire as scope where both are open, offering:
 - **Guided** - the user stays on hand to answer questions and review raised items. Interview them at any step where their answer would settle something faster or more surely than you could alone, such as the intent behind odd code, which validation route to take, or whether a bug candidate's behavior is deliberate. Items raised for review still wait for Step 6, so the user answers them together, and Step 6 puts the non-trivial decisions among them through `/consult`
-- **Autonomous** - the user steps away after the mode question, and the pass ends in a report and agenda items. Follow `When the user is away` in `practices/decisions.md`, under Step 5's own, stricter rule on behavior changes. Steps 3, 6, and 8 say what changes, and Step 6 what changes again where an orchestrator dispatched the pass
+- **Autonomous** - the user steps away after the mode question, and the pass ends in a report and agenda items. Go unattended there as `When the user is away` in `practices/decisions.md` describes, saying "going unattended" unless the session already has, and follow it under Step 5's own, stricter rule on behavior changes. Steps 3, 6, and 8 say what changes, and Step 6 what changes again where an orchestrator dispatched the pass
 
 ## 2. Load guidance
 

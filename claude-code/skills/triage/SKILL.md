@@ -28,7 +28,7 @@ Once more research would not change the list, ask as a questionnaire, under the 
 - Each fact the work depends on that research could not reach, such as what a reporter meant, a deadline, or whether a concern applies where the user runs the code
 - The rank of each significant item, against the others and against the agenda's sections. The user: "I rank them at a high level trusting the agent to judge simple or low impact prioritization calls". So place simple or low-impact items yourself, and ask only the ranks that change what gets worked first
 
-Follow up where an answer raises a new question, and stop once nothing left would change the items. Where nobody can answer, as in a headless run, sort each question as `When the user is away` in `practices/decisions.md` directs: a rank is a small change to reverse, so place every item yourself and log the placement of each significant one.
+Follow up where an answer raises a new question, and stop once nothing left would change the items. Triage always runs attended, so wait for the user's answers rather than placing an asked rank yourself.
 
 ## 4. Close
 Close the run as `Closing a run` in `practices/reports.md` describes. It opens the items covering the work step 2 listed and removes none. Write each as `practices/agenda.md` directs, its inbox independence rule included: no item names an inbox asset, and detail too long for sub-bullets is distilled into a doc under `.agent/doc/` that the item links. Where the work is already an item, extend that item rather than adding a second. Insert each item where the ranking puts it. The body after the front matter is, leaving out an empty section:

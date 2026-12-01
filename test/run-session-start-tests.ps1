@@ -5,6 +5,7 @@ $ErrorActionPreference = 'Stop'
 $TopDir = Split-Path -Parent $PSScriptRoot
 $Hook = Join-Path $TopDir 'claude-code\hooks\session-start.ps1'
 . $Hook -LibraryOnly
+. (Join-Path $PSScriptRoot 'hook-process.ps1')
 
 $fixtureDir = Join-Path ([System.IO.Path]::GetTempPath()) ([System.IO.Path]::GetRandomFileName())
 New-Item -ItemType Directory -Path $fixtureDir | Out-Null
@@ -55,24 +56,6 @@ function Test-ContextCase($fields) {
     Test-Case $expected (Get-RepoContext $root) "context files=$files"
 }
 
-# Runs the hook as Claude Code does, under Windows PowerShell 5.1 with UTF-8 bytes on stdin, and reads
-# its stdout as UTF-8.
-function Invoke-Hook($request) {
-    $encoding = [System.Text.UTF8Encoding]::new($false)
-    $start = [System.Diagnostics.ProcessStartInfo]::new('powershell', "-NoProfile -NonInteractive -File `"$Hook`"")
-    $start.UseShellExecute = $false
-    $start.RedirectStandardInput = $true
-    $start.RedirectStandardOutput = $true
-    $start.StandardOutputEncoding = $encoding
-    $process = [System.Diagnostics.Process]::Start($start)
-    $bytes = $encoding.GetBytes($request)
-    $process.StandardInput.BaseStream.Write($bytes, 0, $bytes.Length)
-    $process.StandardInput.Close()
-    $output = $process.StandardOutput.ReadToEnd()
-    $process.WaitForExit()
-    $output
-}
-
 try {
     foreach ($line in Get-Content (Join-Path $PSScriptRoot 'session-start-cases.tsv')) {
         if (-not $line.Trim() -or $line.StartsWith('#')) { continue }
@@ -97,8 +80,16 @@ try {
     $dir = Join-Path $plain "caf$([char]0xE9)"
     New-Item -ItemType Directory -Path (Join-Path $dir '.agent') | Out-Null
     [System.IO.File]::WriteAllText((Join-Path $dir '.agent\AGENTS.md'), "memory caf$([char]0xE9)`n")
-    $output = Invoke-Hook (@{ source = 'clear'; cwd = $dir } | ConvertTo-Json -Compress) | ConvertFrom-Json
+    $output = Invoke-Hook $Hook (@{ source = 'clear'; cwd = $dir } | ConvertTo-Json -Compress) | ConvertFrom-Json
     Test-Case "Contents of $dir\.agent\AGENTS.md (project memory):`n`nmemory caf$([char]0xE9)" $output.hookSpecificOutput.additionalContext 'a non-ASCII directory and project memory pass through end to end'
+
+    # A repo root reaches the hook as git output, which PowerShell decodes on the console's code page.
+    $accentedRepo = Join-Path $fixtureDir "repo-caf$([char]0xE9)"
+    git init -q $accentedRepo
+    New-Item -ItemType Directory -Path (Join-Path $accentedRepo '.agent'), (Join-Path $accentedRepo 'sub') | Out-Null
+    [System.IO.File]::WriteAllText((Join-Path $accentedRepo '.agent\AGENTS.md'), "memory caf$([char]0xE9)`n")
+    $output = Invoke-Hook $Hook (@{ source = 'clear'; cwd = (Join-Path $accentedRepo 'sub') } | ConvertTo-Json -Compress) | ConvertFrom-Json
+    Test-Case $true (([string]$output.hookSpecificOutput.additionalContext).EndsWith("`n`nmemory caf$([char]0xE9)")) 'a subdirectory of a non-ASCII repo loads the root project memory end to end'
 }
 finally {
     $env:GIT_CEILING_DIRECTORIES = $savedCeiling

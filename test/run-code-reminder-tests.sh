@@ -42,6 +42,9 @@ printf '%s\n' '{"type":"assistant","message":{"content":[{"type":"tool_use","nam
 printf '{"type":"user","message":{"content":"%s"}}\n' "$(common_sentinel)" > "$FIXTURE_DIR/text.jsonl"
 mkdir -p "$FIXTURE_DIR/unread/subagents"
 cp "$FIXTURE_DIR/read.jsonl" "$FIXTURE_DIR/unread/subagents/agent-sub.jsonl"
+accented_unread="$FIXTURE_DIR/caf"$'\xc3\xa9'"/unread.jsonl"
+mkdir -p "${accented_unread%/*}"
+cp "$FIXTURE_DIR/unread.jsonl" "$accented_unread"
 
 expect_request() {
     local json="$1" expected="$2" label="$3" output actual=silent
@@ -60,6 +63,7 @@ expect_request '{"session_id":"e2e-e","transcript_path":"'"$FIXTURE_DIR/text.jso
 expect_request '{"session_id":"e2e-c","transcript_path":"'"$unread"'","agent_id":"sub","tool_input":{"file_path":"/repo/src/main.c"}}' silent 'subagent that read common.md is silent'
 expect_request '{"session_id":"e2e-c","transcript_path":"'"$unread"'","tool_input":{"file_path":"/repo/README.md"}}' silent 'prose edit is silent'
 expect_request '{"session_id":"e2e-d","transcript_path":"'"$FIXTURE_DIR/missing.jsonl"'","tool_input":{"file_path":"/repo/src/main.c"}}' silent 'unreadable transcript is silent'
+expect_request '{"session_id":"e2e-f","transcript_path":"'"$accented_unread"'","tool_input":{"file_path":"/repo/src/main.c"}}' remind 'transcript under a non-ASCII path is read'
 
 printf '%s/%s passed\n' "$((total - failed))" "$total"
 [[ $failed -eq 0 ]]

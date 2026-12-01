@@ -511,3 +511,7 @@ allow	sed-tool -n 1p ~/.claude/x
 
 # AskUserQuestion is denied by tool name, end to end in the runners, so a command naming it is no call
 allow	grep -rn AskUserQuestion claude-code/
+
+# Non-ASCII text leaves the decision to the rest of the command
+allow	echo 'café — naïve'
+deny	git commit -m "café — naïve"

@@ -16,7 +16,7 @@ One bullet per item, highest priority first within its section. An item opens wi
 A document with several open points gets one item per point, each linking it, so the user can rank an urgent question above unrelated work. Group points that would be resolved together into one item.
 
 ## Inbox independence
-`inbox/` is the user's, and they may delete anything in it at any time, so no item names, links, or depends on an `inbox/` asset. Triaging one, the work `/triage` does, means carrying every action it implies into items that stand alone: the headline and sub-bullets state the work, and where the detail runs longer, a copy or distillation under `.agent/doc/` carries it, linked as any doc is. A plan not yet executed is copied whole, since the executing session must read all of it. Once its actions are on the agenda or done, the asset is safe to delete. Never wait on the user to delete it, and never delete it yourself, except through `/triage` or `/tidy` when the user picks deletion there.
+`inbox/` is the user's, and they may delete anything in it at any time, so no item names, links, or depends on an `inbox/` asset. Triaging one, the work `/triage` does, means carrying every action it implies into items that stand alone: the headline and sub-bullets state the work, and where the detail runs longer, a copy or distillation under `.agent/doc/` carries it, linked as any doc is. A plan not yet executed is copied whole, since the executing session must read all of it. Once its actions are on the agenda or done, the asset is safe to delete. Never wait on the user to delete it, and never delete or archive it yourself, except through `/triage` or `/tidy` when the user picks that there.
 
 Open work the agenda tracks includes:
 - design not yet created
@@ -70,7 +70,7 @@ A section that no longer reads at a glance, roughly more than seven items, moves
 The user's order is sticky, both of sections and of items within one. Insert a new item or section where its priority puts it, but never move an existing one without the user's agreement. Propose the move instead, because the order decides what the next session works on.
 
 ## Review items
-Add a review item only for a change that is controversial, or whose details the user contested or showed interest in. Routine changes get none, since the unstaged diff already lists them. The item resolves on evidence that the user reviewed the change: a commit containing it, or the user settling it in a session. A `/code-review` report is not that evidence. Where the project's ownership doc gives the `Review` role to a model, that model's review resolves the item instead, as `practices/ownership.md` describes.
+Add a review item only for a change that is controversial, or whose details the user contested or showed interest in. Routine changes get none, since the unstaged diff already lists them. The item resolves on evidence that the user reviewed the change: a commit containing it, or the user settling it in a session. A `/code-review` report is not that evidence, and neither is any model's review, whatever a project's ownership doc says.
 
 A run that made agent-owned decisions, as `practices/decisions.md` defines them, adds one review item for all of them, linking the report that lists them, as in `` - #31 Review the agent-owned decisions of the controls run (`20261124a-next-controls.md`) ``. It carries no `User Decision` tag, so nothing waits on it, and it resolves like any review item.
 
@@ -79,7 +79,7 @@ An autonomous `/refine` adds one such item for the taste-only proposals it raise
 ## Updating
 - Remove what the session resolved and add what it left open. A session that changed nothing open leaves the agenda alone.
 - Check older items against `inbox/`, `reports/`, and recent git history, as `Reconciling` describes.
-- A finished plan in `inbox/` stays where it is when its item goes, because `inbox/` is the user's: `/tidy` offers it for deletion, and deletes it through `clear-inbox.sh` on their answer.
+- A finished plan in `inbox/` stays where it is when its item goes, because `inbox/` is the user's: `/tidy` offers to archive or delete it, and on their answer archives it through `archive-inbox.sh` or deletes it through `clear-inbox.sh`.
 
 Remove an item with the script, never by editing it out:
 

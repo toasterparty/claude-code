@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# Asserts claude-code/practices/agent-dir/ensure-layout.sh and clear-inbox.sh against throwaway
-# directories.
+# Asserts claude-code/practices/agent-dir/ensure-layout.sh, clear-inbox.sh, and archive-inbox.sh
+# against throwaway directories.
 set -euo pipefail
 SCRIPT_DIR=$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )
 TOP_DIR=$( git -C "$SCRIPT_DIR" rev-parse --show-toplevel )
 ENSURE_LAYOUT="$TOP_DIR/claude-code/practices/agent-dir/ensure-layout.sh"
 CLEAR_INBOX="$TOP_DIR/claude-code/practices/agent-dir/clear-inbox.sh"
+ARCHIVE_INBOX="$TOP_DIR/claude-code/practices/agent-dir/archive-inbox.sh"
 
 total=0
 failed=0
@@ -126,6 +127,59 @@ check_exit 2 'an unknown argument is rejected' "$CLEAR_INBOX" --repo "$clear_rep
 check_exit 1 'a repo without an inbox is rejected' "$CLEAR_INBOX" --repo "$fresh/.agent/doc" plan.md
 check "$before" "$(list_tree "$clear_repo")" 'a rejected call deletes nothing'
 
+# archive-inbox.sh
+
+archive_repo=$(new_inbox_repo)
+check 'archived plan.md to .agent/doc/_archive/plan.md
+archived data to .agent/doc/_archive/data
+archived my notes.md to .agent/doc/_archive/my notes.md
+archived sub/drop.md to .agent/doc/_archive/sub/drop.md' "$(bash "$ARCHIVE_INBOX" --repo "$archive_repo" plan.md data/ 'my notes.md' sub/drop.md)" 'named files, a directory, and a nested file are archived, each printed'
+check '.
+./sub
+./sub/keep.md' "$(list_tree "$archive_repo/.agent/inbox")" 'assets not named stay in the inbox'
+check '.
+./_archive
+./_archive/data
+./_archive/data/run1.csv
+./_archive/my notes.md
+./_archive/plan.md
+./_archive/sub
+./_archive/sub/drop.md
+./kept.md' "$(list_tree "$archive_repo/.agent/doc")" 'archived assets land under doc/_archive with their inbox paths'
+check '1,2' "$(<"$archive_repo/.agent/doc/_archive/data/run1.csv")" 'an archived directory keeps its contents'
+
+printf 'plan v2\n' > "$archive_repo/.agent/inbox/plan.md"
+mkdir "$archive_repo/.agent/inbox/data"
+check 'archived plan.md to .agent/doc/_archive/plan-2.md
+archived data to .agent/doc/_archive/data-2' "$(bash "$ARCHIVE_INBOX" --repo "$archive_repo" plan.md data)" 'a taken archive name gets a numeric suffix'
+check 'plan' "$(<"$archive_repo/.agent/doc/_archive/plan.md")" 'an earlier archive entry is never overwritten'
+printf 'plan v3\n' > "$archive_repo/.agent/inbox/plan.md"
+check 'archived plan.md to .agent/doc/_archive/plan-3.md' "$(bash "$ARCHIVE_INBOX" --repo "$archive_repo" plan.md)" 'the suffix counts past every taken one'
+check 'archived sub to .agent/doc/_archive/sub-2
+skipped sub/keep.md: an earlier name in this call moved it' "$(bash "$ARCHIVE_INBOX" --repo "$archive_repo" sub sub/keep.md)" 'a name inside an earlier name in the call is skipped'
+
+archive_repo=$(new_inbox_repo)
+before=$(list_tree "$archive_repo")
+check_exit 1 'a missing name is rejected' "$ARCHIVE_INBOX" --repo "$archive_repo" plan.md absent.md
+check_exit 2 'a .. component is rejected' "$ARCHIVE_INBOX" --repo "$archive_repo" ../doc/kept.md
+check_exit 2 'the inbox itself is rejected' "$ARCHIVE_INBOX" --repo "$archive_repo" .
+check_exit 2 'an absolute path is rejected' "$ARCHIVE_INBOX" --repo "$archive_repo" "$archive_repo/.agent/doc/kept.md"
+check_exit 2 'a missing --repo is rejected' "$ARCHIVE_INBOX" plan.md
+check_exit 2 'no name is rejected' "$ARCHIVE_INBOX" --repo "$archive_repo"
+check_exit 2 'an unknown argument is rejected' "$ARCHIVE_INBOX" --repo "$archive_repo" --bogus plan.md
+check_exit 1 'a repo without an inbox is rejected' "$ARCHIVE_INBOX" --repo "$fresh/.agent/doc" plan.md
+check "$before" "$(list_tree "$archive_repo")" 'a rejected call moves nothing, not even the names before a bad one'
+
+# The repo path an agent passes may be in any form Git Bash accepts
+if command -v cygpath >/dev/null; then
+    archive_repo=$(new_inbox_repo)
+    check 'archived plan.md to .agent/doc/_archive/plan.md' "$(bash "$ARCHIVE_INBOX" --repo "$(cygpath -m "$archive_repo")" plan.md)" 'a C:/ repo path is accepted'
+    check 'archived data to .agent/doc/_archive/data' "$(bash "$ARCHIVE_INBOX" --repo "$(cygpath -w "$archive_repo")" data)" 'a C:\ repo path is accepted'
+    check 'deleted my notes.md' "$(bash "$CLEAR_INBOX" --repo "$(cygpath -w "$archive_repo")" 'my notes.md')" 'clear-inbox accepts a C:\ repo path'
+fi
+archive_repo=$(new_inbox_repo)
+check 'archived plan.md to .agent/doc/_archive/plan.md' "$(cd "$archive_repo/.agent" && bash "$ARCHIVE_INBOX" --repo .. plan.md)" 'a relative repo path is accepted'
+
 # Git Bash on Windows copies instead of linking unless the account may create symlinks, but any
 # account may create a junction, which Git Bash reads as a symlink
 link_dir() {
@@ -146,8 +200,11 @@ if [[ -L "$clear_repo/.agent/inbox/link-out" ]]; then
     check_exit 2 'a symlink that points out of the inbox is rejected' "$CLEAR_INBOX" --repo "$clear_repo" link-out
     check_exit 2 'a name through a symlink that points out is rejected' "$CLEAR_INBOX" --repo "$clear_repo" link-out/kept.md
     check 'outside' "$(<"$outside/kept.md")" 'a symlink out deletes nothing outside the inbox'
+    check_exit 2 'a symlink that points out of the inbox is not archived' "$ARCHIVE_INBOX" --repo "$clear_repo" link-out
+    check_exit 2 'a name through a symlink that points out is not archived' "$ARCHIVE_INBOX" --repo "$clear_repo" link-out/kept.md
+    check 'outside' "$(<"$outside/kept.md")" 'a symlink out moves nothing outside the inbox'
 else
-    echo 'skipped 3 symlink checks: this account cannot create symlinks'
+    echo 'skipped 6 symlink checks: this account cannot create symlinks'
 fi
 
 printf '%s/%s passed\n' "$((total - failed))" "$total"

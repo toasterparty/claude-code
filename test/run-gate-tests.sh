@@ -49,6 +49,7 @@ expect_request '{"tool_name":"PowerShell","tool_input":{"command":"while (-not (
 expect_request '{"tool_name":"Bash","tool_input":{"command":"grep -n '"'"'while sleep'"'"' notes.md"}}' allow "$REASON_ALLOW"
 expect_request '{"tool_name":"Bash","tool_input":{"command":"for f in *.md; do wc -l $f; done"}}' allow "$REASON_ALLOW"
 expect_request '{"tool_name":"AskUserQuestion","tool_input":{"questions":[{"question":"Which cache?","header":"Cache","options":[{"label":"Local","description":"x"},{"label":"Shared","description":"y"}],"multiSelect":false}]}}' deny "$REASON_ASK_USER_QUESTION"
+expect_request '{"tool_name":"Bash","tool_input":{"command":"echo caf'$'\xc3\xa9'' '$'\xe2\x80\x94'' && git push"}}' deny "$REASON_GIT"
 
 printf '%s/%s passed\n' "$((total - failed))" "$total"
 [[ $failed -eq 0 ]]

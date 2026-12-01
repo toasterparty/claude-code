@@ -4,6 +4,7 @@ $ErrorActionPreference = 'Stop'
 
 $TopDir = Split-Path -Parent $PSScriptRoot
 . (Join-Path $TopDir 'claude-code\hooks\agenda-reminder.ps1') -LibraryOnly
+. (Join-Path $PSScriptRoot 'hook-process.ps1')
 
 $total = 0
 $failed = 0
@@ -58,7 +59,7 @@ try {
             @{ json = '{}'; remind = $false; label = 'empty request is silent' }
         )
         foreach ($request in $requests) {
-            $output = $request.json | pwsh -NoProfile -File $hook
+            $output = Invoke-Hook $hook $request.json
             $context = if ($output) { ($output | ConvertFrom-Json).hookSpecificOutput.additionalContext } else { '' }
             Test-Case $request.remind ($context -eq $Reminder) "end to end: $($request.label)"
         }

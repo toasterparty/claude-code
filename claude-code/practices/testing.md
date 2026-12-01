@@ -11,7 +11,7 @@ Assert the whole expected value wherever it is knowable, within any tolerance th
 
 Watch each new test fail once, against the bug it guards or a deliberate break in the code. A test never seen failing may check nothing at all.
 
-A test should fail only when the code is wrong. Seed any randomness so a failure reproduces, give the test control of the clock, and wait for a condition with a deadline instead of sleeping for a fixed time. A test that needs something outside its control, such as real hardware or a live service, runs in a separate suite so its noise never blocks an unrelated change.
+A test should fail only when the code is wrong. Seed any randomness so a failure reproduces, give the test control of the clock, and wait for a condition with a deadline instead of sleeping for a fixed time.
 
 Write each test as documentation of one behavior, for a reader who has not seen the implementation. Its input and expected result stay in the test body, and only setup with no bearing on the behavior moves into shared helpers. A value too large to read inline goes in a file beside the test. Never regenerate that file from the code under test without reading the diff, or the test passes whatever the code now does.
 

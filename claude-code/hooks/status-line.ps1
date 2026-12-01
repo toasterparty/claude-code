@@ -56,6 +56,9 @@ function Save-StatusUsage($request) {
 }
 
 function Invoke-StatusLine {
+    # Claude Code exchanges status JSON as UTF-8, but a hook's console starts on the OEM code page (437
+    # in the US), which the console streams and git's decoded output follow.
+    [Console]::InputEncoding = [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
     $request = [Console]::In.ReadToEnd() | ConvertFrom-Json
     try { Save-StatusUsage $request } catch {}
     $dir = [string]$request.workspace.current_dir

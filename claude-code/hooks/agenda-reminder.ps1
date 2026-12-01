@@ -43,6 +43,8 @@ function Save-Reminded($markerDir, $sessionId) {
 }
 
 function Invoke-AgendaReminder {
+    # Claude Code exchanges hook JSON as UTF-8, but starts a hook on the OEM code page (437 in the US).
+    [Console]::InputEncoding = [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
     $request = [Console]::In.ReadToEnd() | ConvertFrom-Json
     $filePath = [string]$request.tool_input.file_path
     if (-not $filePath) { $filePath = [string]$request.tool_input.notebook_path }

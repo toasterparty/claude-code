@@ -81,6 +81,12 @@ run_gate() {
 check '' "$(run_gate "$FIXTURE_DIR/mention.jsonl" sub)" 'subagent that read english.md under an unread parent is allowed'
 check 1 "$([[ $(run_gate "$FIXTURE_DIR/read.jsonl" sub) == *'"deny"'* ]] && echo 1 || echo 0)" 'subagent that never read english.md under a read parent is denied'
 
+# A transcript the hook cannot find fails open, so a garbled non-ASCII path would allow this write.
+accented_dir="$FIXTURE_DIR/caf"$'\xc3\xa9'
+mkdir -p "$accented_dir"
+cp "$FIXTURE_DIR/mention.jsonl" "$accented_dir/mention.jsonl"
+check 1 "$([[ $(run_gate "$accented_dir/mention.jsonl" '') == *'"deny"'* ]] && echo 1 || echo 0)" 'transcript under a non-ASCII path is read end to end'
+
 # A fork inherits the parent's transcript up to its branch point without copying it, and the
 # parent reads english.md at u2.
 cat >"$FIXTURE_DIR/fork.jsonl" <<'EOF'

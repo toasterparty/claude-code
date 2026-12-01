@@ -46,3 +46,7 @@ deny	0	/repo/NOTES.MD
 
 # A tool call carrying no file_path decides nothing
 allow	0
+
+# A non-ASCII path is classified like any other
+deny	0	/repo/docs/café.md
+allow	0	/repo/src/café.c

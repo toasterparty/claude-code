@@ -128,7 +128,7 @@
         ]
       },
       {
-        "matcher": "^(?!(Read|Glob|Grep|Edit|Write|NotebookEdit|TodoWrite)$).*",
+        "matcher": "^(?!(Read|Glob|Grep|TodoWrite)$).*",
         "hooks": [
           {
             "type": "command",

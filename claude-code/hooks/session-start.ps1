@@ -18,8 +18,9 @@ $LatestCommitUrl = 'https://api.github.com/repos/toasterparty/claude-code/commit
 $FetchTimeoutS = 3
 $ShortShaLen = 7
 $OwnershipLabel = 'ownership doc: route each decision to the owner of its role, as practices/ownership.md describes'
-# Claude Code exchanges hook JSON as UTF-8, while PowerShell's console streams follow the console's
-# code page and Windows PowerShell's Get-Content reads a file without a byte-order mark as ANSI.
+# Claude Code exchanges hook JSON as UTF-8, but starts a hook on the OEM code page (437 in the US),
+# which the console streams and git's decoded output follow, and Windows PowerShell's Get-Content
+# reads a file without a byte-order mark as ANSI.
 $Utf8 = [System.Text.UTF8Encoding]::new($false)
 
 # A resumed session already holds the context it loaded at its start.
@@ -66,7 +67,8 @@ function Get-LatestCommit {
 }
 
 function Invoke-SessionStart {
-    $request = [System.IO.StreamReader]::new([Console]::OpenStandardInput(), $Utf8).ReadToEnd() | ConvertFrom-Json
+    [Console]::InputEncoding = [Console]::OutputEncoding = $Utf8
+    $request = [Console]::In.ReadToEnd() | ConvertFrom-Json
     $source = if ($request.PSObject.Properties['source']) { [string]$request.source } else { '' }
     $cwd = if ($request.PSObject.Properties['cwd']) { [string]$request.cwd } else { '' }
 
@@ -92,8 +94,7 @@ function Invoke-SessionStart {
     }
 
     if ($payload.Count -eq 0) { return }
-    $bytes = $Utf8.GetBytes((ConvertTo-Json $payload -Depth 5 -Compress))
-    [Console]::OpenStandardOutput().Write($bytes, 0, $bytes.Length)
+    [Console]::Out.Write((ConvertTo-Json $payload -Depth 5 -Compress))
 }
 
 if (-not $LibraryOnly) {

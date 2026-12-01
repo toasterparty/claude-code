@@ -8,15 +8,20 @@
 # Two registrations in settings.json run this script, told apart by hook_event_name:
 #   UserPromptSubmit  a typed prompt lifts its session's pause
 #   PreToolUse        tells the calling agent, once per pause, that its session is paused
-# The async PostToolUse registration runs session-reserve-poll.sh, which refreshes the usage cache.
+# The async PostToolUse registration runs session-reserve-poll.sh, which refreshes the usage cache and
+# prunes stale session directories.
 #
 # State lives in <claude home>/session-reserve/, times in epoch seconds:
 #   usage                          "<fetched_at> <used_pct> <resets_at>", or "<fetched_at> none" for an
-#                                  account without a 5-hour limit, from the status line or the refresh
+#                                  account without a 5-hour limit, from the status line or the refresh.
+#                                  Within one window the highest reading stands
 #   polled_at, poll.lock           when the refresh last ran claude, and the lock held while it runs
+#   pruned_at                      when the poll last pruned sessions/
 #   sessions/<id>/hibernate        "<until>" or "prompt", from /hibernate
 #   sessions/<id>/exempt           "<until>": no reserve pause before then
 #   sessions/<id>/<agent>.notice   the pause <agent>, "main" or an agent_id, was last told of
+# A session directory goes once nothing in it changed for SESSION_STALE_S and it holds no pause or
+# exemption still to come. Its hooks recreate it when they next need it.
 #
 # Every change here is mirrored in session-reserve.ps1, and test/session-reserve-cases.tsv must pass on both.
 
@@ -32,6 +37,12 @@ WAKE_MARGIN_S=60
 TIMEOUT_STATUS=124
 # A reset parsed from a month and day that lands further back than this belongs to the next year.
 NEXT_YEAR_AFTER_S=86400
+# Two windows' resets lie at least 5 hours apart, so resets closer than half that are one window,
+# whatever rounding the /usage report adds.
+SAME_WINDOW_S=9000
+PRUNE_INTERVAL_S=86400
+# Far longer than a window, so every notice in a session directory left this long is of a window reset.
+SESSION_STALE_S=86400
 
 ID_PATTERN='^[A-Za-z0-9_-]+$'
 EPOCH_PATTERN='^[0-9]+$'
@@ -138,12 +149,79 @@ save_new_file() {
     ( set -o noclobber; printf '%s\n' "$line" > "$path" ) 2>/dev/null
 }
 
-# Replaces the usage cache in one rename, so a reader never sees half a line.
+# Prints the usage cache line to store when a new reading meets the stored one. Within one window the
+# higher percentage stands, since a status line refresh in an idle session can lag behind, so no agent
+# hears one pause twice. A no-limit verdict, likelier a failed /usage run, never displaces an open
+# window. The line always takes the new fetched_at.
+calc_merged_usage() {
+    local stored="$1" new="$2" fetched_at pct resets_at stored_pct stored_resets_at gap merged
+    read -r fetched_at pct resets_at <<< "$new"
+    read -r _ stored_pct stored_resets_at <<< "$stored"
+    if [[ ! $stored_pct =~ $EPOCH_PATTERN || ! $stored_resets_at =~ $EPOCH_PATTERN ]]; then
+        printf '%s' "$new"
+        return
+    fi
+    local kept="$fetched_at $stored_pct $stored_resets_at"
+    merged="$new"
+    if [[ $pct == none ]]; then
+        if ((fetched_at < stored_resets_at)); then merged="$kept"; fi
+        printf '%s' "$merged"
+        return
+    fi
+    gap=$((resets_at - stored_resets_at))
+    if ((stored_pct > pct && gap < SAME_WINDOW_S && -gap < SAME_WINDOW_S)); then
+        merged="$kept"
+    fi
+    printf '%s' "$merged"
+}
+
+# Merges a reading into the usage cache and replaces the file in one rename, so a reader never sees half
+# a line. A writer racing another may still lose the higher reading, which costs one repeated notice.
 save_usage_cache() {
     local state_dir="$1" line="$2"
     mkdir -p "$state_dir"
+    line="$(calc_merged_usage "$(load_line "$state_dir/usage")" "$line")"
     printf '%s\n' "$line" > "$state_dir/usage.$$"
     mv -f "$state_dir/usage.$$" "$state_dir/usage"
+}
+
+# True when a session directory last changed at modified_at holds nothing that can still matter at now:
+# no pause or exemption still to come, and notices only of windows long reset.
+is_session_stale() {
+    local now="$1" modified_at="$2" hibernate="$3" exempt="$4"
+    ((now - modified_at >= SESSION_STALE_S)) || return 1
+    [[ $hibernate != prompt ]] || return 1
+    if [[ $hibernate =~ $EPOCH_PATTERN ]] && ((now < hibernate)); then
+        return 1
+    fi
+    if [[ $exempt =~ $EPOCH_PATTERN ]] && ((now < exempt)); then
+        return 1
+    fi
+}
+
+# Removes stale session directories, at most once per PRUNE_INTERVAL_S. A directory's last change is the
+# newest time of it and its files, since rewriting a file in place leaves the directory's own alone.
+remove_stale_sessions() {
+    local state_dir="$1" now="$2" sessions_dir="$1/sessions" pruned_at modified_at entry id
+    local -A newest=()
+    pruned_at="$(load_line "$state_dir/pruned_at")"
+    if [[ $pruned_at =~ $EPOCH_PATTERN ]] && ((now - pruned_at < PRUNE_INTERVAL_S)); then
+        return 0
+    fi
+    [[ -d $sessions_dir ]] || return 0
+    printf '%s\n' "$now" > "$state_dir/pruned_at"
+    while read -r modified_at entry; do
+        id="${entry%%/*}"
+        modified_at="${modified_at%.*}"
+        [[ $id =~ $ID_PATTERN && -d $sessions_dir/$id ]] || continue
+        if ((modified_at > ${newest[$id]:-0})); then
+            newest[$id]=$modified_at
+        fi
+    done < <(find "$sessions_dir" -mindepth 1 -maxdepth 2 -printf '%T@ %P\n')
+    for id in "${!newest[@]}"; do
+        is_session_stale "$now" "${newest[$id]}" "$(load_line "$sessions_dir/$id/hibernate")" "$(load_line "$sessions_dir/$id/exempt")" || continue
+        rm -rf "${sessions_dir:?}/${id:?}"
+    done
 }
 
 # Prints "<used_pct> <resets_at>" from the Current session line of a /usage report, "none" when the report

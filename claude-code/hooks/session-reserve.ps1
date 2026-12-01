@@ -7,15 +7,20 @@
 # Two registrations in settings.json run this script, told apart by hook_event_name:
 #   UserPromptSubmit  a typed prompt lifts its session's pause
 #   PreToolUse        tells the calling agent, once per pause, that its session is paused
-# The async PostToolUse registration runs session-reserve-poll.ps1, which refreshes the usage cache.
+# The async PostToolUse registration runs session-reserve-poll.ps1, which refreshes the usage cache and
+# prunes stale session directories.
 #
 # State lives in <claude home>\session-reserve\, times in epoch seconds:
 #   usage                          "<fetched_at> <used_pct> <resets_at>", or "<fetched_at> none" for an
-#                                  account without a 5-hour limit, from the status line or the refresh
+#                                  account without a 5-hour limit, from the status line or the refresh.
+#                                  Within one window the highest reading stands
 #   polled_at, poll.lock           when the refresh last ran claude, and the lock held while it runs
+#   pruned_at                      when the poll last pruned sessions\
 #   sessions\<id>\hibernate        "<until>" or "prompt", from /hibernate
 #   sessions\<id>\exempt           "<until>": no reserve pause before then
 #   sessions\<id>\<agent>.notice   the pause <agent>, "main" or an agent_id, was last told of
+# A session directory goes once nothing in it changed for $SessionStaleS and it holds no pause or
+# exemption still to come. Its hooks recreate it when they next need it.
 #
 # Every change here is mirrored in session-reserve.sh, and test/session-reserve-cases.tsv must pass on both.
 param(
@@ -36,6 +41,12 @@ $LockStaleS = 120
 $WakeMarginS = 60
 # A reset parsed from a month and day that lands further back than this belongs to the next year.
 $NextYearAfterS = 86400
+# Two windows' resets lie at least 5 hours apart, so resets closer than half that are one window,
+# whatever rounding the /usage report adds.
+$SameWindowS = 9000
+$PruneIntervalS = 86400
+# Far longer than a window, so every notice in a session directory left this long is of a window reset.
+$SessionStaleS = 86400
 
 $IdPattern = '^[A-Za-z0-9_-]+$'
 $EpochPattern = '^[0-9]+$'
@@ -164,13 +175,75 @@ function Save-NewFile([string]$path, [string]$line) {
     return $true
 }
 
-# Replaces the usage cache in one rename, so a reader never sees half a line.
+# Returns the usage cache line to store when a new reading meets the stored one. Within one window the
+# higher percentage stands, since a status line refresh in an idle session can lag behind, so no agent
+# hears one pause twice. A no-limit verdict, likelier a failed /usage run, never displaces an open
+# window. The line always takes the new fetched_at.
+function Get-MergedUsage([string]$stored, [string]$new) {
+    $old = Split-UsageLine $stored
+    if ($old.Pct -cnotmatch $EpochPattern -or $old.ResetsAt -cnotmatch $EpochPattern) { return $new }
+    $fields = Split-UsageLine $new
+    $kept = '{0} {1} {2}' -f $fields.FetchedAt, $old.Pct, $old.ResetsAt
+    if ($fields.Pct -ceq 'none') {
+        if ([long]$fields.FetchedAt -lt [long]$old.ResetsAt) { return $kept }
+        return $new
+    }
+    $gap = [long]$fields.ResetsAt - [long]$old.ResetsAt
+    if ([long]$old.Pct -gt [long]$fields.Pct -and [math]::Abs($gap) -lt $SameWindowS) { return $kept }
+    return $new
+}
+
+# Merges a reading into the usage cache and replaces the file in one rename, so a reader never sees half
+# a line. A writer racing another may still lose the higher reading, which costs one repeated notice.
 function Save-UsageCache([string]$stateDir, [string]$line) {
     [void][System.IO.Directory]::CreateDirectory($stateDir)
     $path = [System.IO.Path]::Combine($stateDir, 'usage')
     $temp = "$path.$PID"
-    [System.IO.File]::WriteAllText($temp, "$line`n")
+    [System.IO.File]::WriteAllText($temp, "$(Get-MergedUsage (Get-FileLine $path) $line)`n")
     Move-Item -LiteralPath $temp -Destination $path -Force
+}
+
+# True when a session directory last changed at modifiedAt holds nothing that can still matter at now:
+# no pause or exemption still to come, and notices only of windows long reset.
+function Test-SessionStale([long]$now, [long]$modifiedAt, [string]$hibernate, [string]$exempt) {
+    if ($now - $modifiedAt -lt $SessionStaleS) { return $false }
+    if ($hibernate -ceq 'prompt') { return $false }
+    if ($hibernate -cmatch $EpochPattern -and $now -lt [long]$hibernate) { return $false }
+    return -not ($exempt -cmatch $EpochPattern -and $now -lt [long]$exempt)
+}
+
+# Returns the epoch of the newest change to a session directory or its files, since rewriting a file in
+# place leaves the directory's own time alone.
+function Get-SessionModifiedAt([System.IO.DirectoryInfo]$dir) {
+    $newest = $dir.LastWriteTimeUtc
+    foreach ($entry in $dir.GetFileSystemInfos()) {
+        if ($entry.LastWriteTimeUtc -gt $newest) { $newest = $entry.LastWriteTimeUtc }
+    }
+    return [System.DateTimeOffset]::new($newest).ToUnixTimeSeconds()
+}
+
+# Removes stale session directories, at most once per $PruneIntervalS. A directory another process removes
+# or holds open meanwhile is skipped.
+function Remove-StaleSessions([string]$stateDir, [long]$now) {
+    $prunedPath = [System.IO.Path]::Combine($stateDir, 'pruned_at')
+    $prunedAt = Get-FileLine $prunedPath
+    if ($prunedAt -cmatch $EpochPattern -and $now - [long]$prunedAt -lt $PruneIntervalS) { return }
+    $sessionsDir = [System.IO.Path]::Combine($stateDir, 'sessions')
+    if (-not [System.IO.Directory]::Exists($sessionsDir)) { return }
+    try { [System.IO.File]::WriteAllText($prunedPath, "$now`n") }
+    catch [System.IO.IOException] { return }
+    foreach ($dir in [System.IO.DirectoryInfo]::new($sessionsDir).GetDirectories()) {
+        if ($dir.Name -cnotmatch $IdPattern) { continue }
+        try {
+            $hibernate = Get-FileLine ([System.IO.Path]::Combine($dir.FullName, 'hibernate'))
+            $exempt = Get-FileLine ([System.IO.Path]::Combine($dir.FullName, 'exempt'))
+            if (-not (Test-SessionStale $now (Get-SessionModifiedAt $dir) $hibernate $exempt)) { continue }
+            $dir.Delete($true)
+        }
+        catch [System.IO.IOException], [System.UnauthorizedAccessException] {
+            continue
+        }
+    }
 }
 
 # Returns the epoch of a "MMM d yyyy h:mm tt" time in a time zone, or '' when the text does not parse.
@@ -303,6 +376,8 @@ function Send-Context([string]$eventName, [string]$context) {
 }
 
 function Invoke-SessionReserve {
+    # Claude Code exchanges hook JSON as UTF-8, but starts a hook on the OEM code page (437 in the US).
+    [Console]::InputEncoding = [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
     $request = [Console]::In.ReadToEnd() | ConvertFrom-Json
     $eventName = [string]$request.hook_event_name
     $now = [System.DateTimeOffset]::UtcNow.ToUnixTimeSeconds()

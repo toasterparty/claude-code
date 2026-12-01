@@ -20,7 +20,7 @@ Before asking, check each factual premise the question rests on against the code
 When unsure, consult. A consult costs the user a few minutes, while a misjudged bare question costs a round of answers they could not give.
 
 ## When the user is away
-Once the user has stepped away, at the point the skill, plan, or user names, a run asks nothing, because nobody is there to answer and a pending question stalls the whole run. Sort each question that nothing written settles, in this order:
+A session goes unattended once it is done contacting the user, at the point the skill, plan, or user names: it says "going unattended" in chat, so the user knows they may leave the keyboard, and from then on asks nothing, because nobody is there to answer and a pending question stalls the whole run. Any message from the user after that ends unattended mode, so the session may ask again, such as over work the message adds. Once it judges the user no longer needs to be at the keyboard, it says "going unattended" again. A subagent never says it, since it never contacts the user. While unattended, sort each question that nothing written settles, in this order:
 1. An agent-owned decision is made and logged, never raised.
 2. A choice whose reversal is a small change is built on its likeliest answer and logged. A guess that a later session undid has cost a full rebuild, so a costlier reversal falls to step 3.
 3. Anything else is raised, and the run takes another thread.

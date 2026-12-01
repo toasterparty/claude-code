@@ -90,6 +90,15 @@ check "Contents of $dir/.agent/AGENTS.md (project memory):"$'\n\n'"memory caf"$'
         jq -r '.hookSpecificOutput.additionalContext' | tr -d '\r')" \
     'a non-ASCII directory and project memory pass through end to end'
 
+# A non-ASCII repo root, which the .ps1 twin has to read from git output intact.
+accented_repo="$FIXTURE_DIR/repo-caf"$'\xc3\xa9'
+git init -q "$accented_repo"
+mkdir -p "$accented_repo/.agent" "$accented_repo/sub"
+printf 'memory caf\xc3\xa9\n' > "$accented_repo/.agent/AGENTS.md"
+context="$(printf '{"source":"clear","cwd":"%s"}' "$accented_repo/sub" | bash "$TOP_DIR/claude-code/hooks/session-start.sh" |
+    jq -r '.hookSpecificOutput.additionalContext' | tr -d '\r')"
+check 1 "$([[ $context == *$'\n\n'"memory caf"$'\xc3\xa9' ]] && echo 1 || echo 0)" 'a subdirectory of a non-ASCII repo loads the root project memory end to end'
+
 for source in startup clear compact; do
     check 1 "$([[ $source =~ $CONTEXT_SOURCES ]] && echo 1 || echo 0)" "context loads on $source"
 done

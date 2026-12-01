@@ -34,6 +34,10 @@ poll_decision() {
     if is_poll_due "$1" "$2" "$3"; then echo due; else echo skip; fi
 }
 
+stale_decision() {
+    if is_session_stale "$1" "$2" "$3" "$4"; then echo stale; else echo keep; fi
+}
+
 while IFS=$'\t' read -r -a fields; do
     if [[ ${#fields[@]} -eq 0 || ${fields[0]} == \#* ]]; then
         continue
@@ -51,6 +55,14 @@ while IFS=$'\t' read -r -a fields; do
         poll)
             check "${fields[4]}" "$(poll_decision "${fields[1]}" "$(dash_to_empty "${fields[2]}")" "$(dash_to_empty "${fields[3]}")")" \
                 "poll at ${fields[1]} with usage='${fields[2]}' polled_at=${fields[3]}"
+            ;;
+        merge)
+            check "${fields[3]}" "$(calc_merged_usage "$(dash_to_empty "${fields[1]}")" "${fields[2]}")" \
+                "merge of '${fields[2]}' into '${fields[1]}'"
+            ;;
+        prune)
+            check "${fields[5]}" "$(stale_decision "${fields[1]}" "${fields[2]}" "$(dash_to_empty "${fields[3]}")" "$(dash_to_empty "${fields[4]}")")" \
+                "prune at ${fields[1]} of a directory changed at ${fields[2]} with hibernate=${fields[3]} exempt=${fields[4]}"
             ;;
         parse)
             check "$(dash_to_empty "${fields[3]}")" "$(calc_usage_from_report "${fields[2]//\{middot\}/$MIDDLE_DOT}" "${fields[1]}")" \
@@ -118,6 +130,45 @@ refresh_usage "$state" 1796079600
 check '1796079000 20 1796092200' "$(load_line "$state/usage")" 'a poll that times out leaves the cache as it was'
 refresh_usage "$state" 1796079660
 check 4 "$(poll_count)" 'a poll that timed out waits out the interval'
+
+fetch_usage_report() {
+    printf 'Current session: 27%% used %s resets Nov 30, 6:30pm (America/Los_Angeles)' "$MIDDLE_DOT"
+}
+state="$FIXTURE_DIR/stored-higher"
+mkdir -p "$state"
+echo '1796079000 30 1796092200' > "$state/usage"
+refresh_usage "$state" 1796079600
+check '1796079600 30 1796092200' "$(load_line "$state/usage")" 'a poll reading lower than the cache in its window keeps the cache'
+
+# Prints the names of the session directories under a state directory.
+session_names() {
+    local dir names=()
+    for dir in "$1"/sessions/*/; do
+        dir="${dir%/}"
+        names+=("${dir##*/}")
+    done
+    printf '%s' "${names[*]}"
+}
+
+state="$FIXTURE_DIR/prune"
+sessions="$state/sessions"
+prune_now=1796079600
+stale_at=$((prune_now - 90000))
+mkdir -p "$sessions/old" "$sessions/prompt" "$sessions/rewritten"
+echo reserve > "$sessions/old/main.notice"
+echo prompt > "$sessions/prompt/hibernate"
+echo reserve > "$sessions/rewritten/main.notice"
+touch -d "@$stale_at" "$sessions/old/main.notice" "$sessions/old" "$sessions/prompt/hibernate" "$sessions/prompt" "$sessions/rewritten"
+touch -d "@$((prune_now - 3600))" "$sessions/rewritten/main.notice"
+remove_stale_sessions "$state" "$prune_now"
+check 'prompt rewritten' "$(session_names "$state")" 'prune: removes a stale directory, keeps a pause to come and a file rewritten in place'
+check "$prune_now" "$(load_line "$state/pruned_at")" 'prune: records when it ran'
+mkdir -p "$sessions/later"
+touch -d "@$stale_at" "$sessions/later"
+remove_stale_sessions "$state" "$((prune_now + 60))"
+check 'later prompt rewritten' "$(session_names "$state")" 'prune: runs at most once per interval'
+remove_stale_sessions "$state" "$((prune_now + 86400))"
+check 'prompt' "$(session_names "$state")" 'prune: runs again once the interval passes'
 
 # The hook and /hibernate end to end, deployed into a Claude home of their own, on the real clock.
 home="$FIXTURE_DIR/home"
@@ -253,12 +304,16 @@ refresh() {
 }
 echo "$((now - 600)) 20 $resets_at" > "$state/usage"
 rm -f "$state/polled_at"
+mkdir -p "$state/sessions/stale"
+touch -d "@$((now - 90000))" "$state/sessions/stale"
 check '' "$(refresh)" 'refresh: prints nothing'
 check '' "$(refresh)" 'refresh: prints nothing the second time'
 check 'args=--model haiku --settings {"disableAllHooks":true} -p /usage session= config=/fixture/home' \
     "$(cat "$FIXTURE_DIR/claude.log")" 'refresh: a stale cache runs claude once, with no hooks, keeping only CLAUDE_CONFIG_DIR'
 read -r _ cached_pct _ < "$state/usage"
 check 27 "$cached_pct" 'refresh: the report lands in the cache'
+check 0 "$([[ -e $state/sessions/stale ]] && echo 1 || echo 0)" 'refresh: prunes a stale session directory'
+check 1 "$([[ -e $state/sessions/s1 ]] && echo 1 || echo 0)" 'refresh: keeps a live session directory'
 
 printf '%s/%s passed\n' "$((total - failed))" "$total"
 [[ $failed -eq 0 ]]

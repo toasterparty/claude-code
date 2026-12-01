@@ -3,7 +3,9 @@
 $ErrorActionPreference = 'Stop'
 
 $TopDir = Split-Path -Parent $PSScriptRoot
-. (Join-Path $TopDir 'claude-code\hooks\prose-gate.ps1') -LibraryOnly
+$Hook = Join-Path $TopDir 'claude-code\hooks\prose-gate.ps1'
+. $Hook -LibraryOnly
+. (Join-Path $PSScriptRoot 'hook-process.ps1')
 
 $total = 0
 $failed = 0
@@ -64,7 +66,7 @@ try {
     Test-Case $ReasonUnread (Get-DenialReason '') 'missing english.md falls back to asking for a read'
 
     $request = ConvertTo-Json @{ tool_input = @{ file_path = '/repo/README.md' }; transcript_path = $mention } -Compress
-    $denial = ($request | pwsh -NoProfile -File (Join-Path $TopDir 'claude-code\hooks\prose-gate.ps1') | ConvertFrom-Json).hookSpecificOutput.permissionDecisionReason
+    $denial = (Invoke-Hook $Hook $request | ConvertFrom-Json).hookSpecificOutput.permissionDecisionReason
     Test-Case $true ($denial.Contains($sentinel)) 'hook denial is valid JSON carrying english.md'
 
     # A subagent's call names its parent's transcript; only the subagent's own sidechain counts.
@@ -75,11 +77,16 @@ try {
     }
     function Invoke-Gate($transcript, $agentId) {
         $request = ConvertTo-Json @{ tool_input = @{ file_path = '/repo/README.md' }; transcript_path = $transcript; agent_id = $agentId } -Compress
-        # -join, because a [string] cast of an empty pipeline stays $null.
-        return ($request | pwsh -NoProfile -File (Join-Path $TopDir 'claude-code\hooks\prose-gate.ps1')) -join ''
+        return Invoke-Hook $Hook $request
     }
     Test-Case '' (Invoke-Gate $mention 'sub') 'subagent that read english.md under an unread parent is allowed'
     Test-Case $true ((Invoke-Gate (Join-Path $fixtureDir 'read.jsonl') 'sub').Contains('"deny"')) 'subagent that never read english.md under a read parent is denied'
+
+    # A transcript the hook cannot find fails open, so a garbled non-ASCII path would allow this write.
+    $accentedDir = Join-Path $fixtureDir "caf$([char]0xE9)"
+    New-Item -ItemType Directory -Path $accentedDir | Out-Null
+    Copy-Item -LiteralPath $mention (Join-Path $accentedDir 'mention.jsonl')
+    Test-Case $true ((Invoke-Gate (Join-Path $accentedDir 'mention.jsonl') '').Contains('"deny"')) 'transcript under a non-ASCII path is read end to end'
 
     # A fork inherits the parent's transcript up to its branch point without copying it, and the
     # parent reads english.md at u2.

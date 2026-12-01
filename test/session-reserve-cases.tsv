@@ -54,6 +54,33 @@ poll	5000	100 95 5000	-	due
 poll	1000	100 none	-	skip
 poll	3700	100 none	-	due
 
+# merge: stored usage cache, new reading, the cache line written
+merge	-	1000 50 5000	1000 50 5000
+# Within one window a lagging lower reading is kept out, though its fetched_at is taken
+merge	900 60 5000	1000 50 5000	1000 60 5000
+merge	900 50 5000	1000 60 5000	1000 60 5000
+# The /usage report rounds its reset, so a nearby reset is the same window
+merge	900 60 5000	1000 50 5030	1000 60 5000
+merge	900 60 5030	1000 50 5000	1000 60 5030
+# A later window replaces a higher reading of the old one
+merge	900 95 5000	6000 10 23000	6000 10 23000
+# An earlier window replaces it too, so a bad reset cannot pin the cache
+merge	900 50 50000	1000 40 5000	1000 40 5000
+merge	900 none	1000 50 5000	1000 50 5000
+# A no-limit verdict, likelier a failed /usage run, never displaces an open window
+merge	900 50 5000	1000 none	1000 50 5000
+merge	900 50 5000	5000 none	5000 none
+
+# prune: now, newest change to a session directory, hibernate file, exempt file, whether it is removed
+prune	100000	13600	-	-	stale
+prune	100000	13601	-	-	keep
+# A pause or exemption still to come keeps the directory however old
+prune	100000	10000	prompt	-	keep
+prune	100000	10000	200000	-	keep
+prune	100000	10000	50000	-	stale
+prune	100000	10000	-	200000	keep
+prune	100000	10000	-	50000	stale
+
 # parse: now, the Current session line of a /usage report, the cache fields it gives. The runners turn
 # {middot} into the middle dot (U+00B7) /usage prints, and run in US Pacific time.
 parse	1796079600	Current session: 27% used {middot} resets Nov 30, 6:30pm (America/Los_Angeles)	27 1796092200

@@ -9,7 +9,7 @@ An owner is a person or team, or a Claude model: `Fable`, `Opus`, or `Sonnet`, r
 
 Where the table lacks the role, or its row names no owner, the user decides, as in a project without the doc. A decision spanning rows with different owners goes to the user if they hold one of them, else to another person, else to the highest model, because one question costs less than a reversal. A role decides who makes its decisions, never who may do its work: asked to change a component another person implements, a session still does the work and hands that person the component's decisions.
 
-A `Review` row held by a model hands that model the agenda's review items for controversial changes. Each carries the model's tag and resolves once a session at or above that model, other than the one that made the change, has reviewed it and fixed or raised what it found, so that session's review report is the evidence the item needs, where a review report otherwise is not. A review item that exists for the user stays theirs: one for a change the user contested or showed interest in, and the one listing a run's agent-owned decisions for their veto.
+The agenda's review items stay the user's whatever the doc says: only the user's review resolves one, as `Review items` in `practices/agenda.md` describes.
 
 An `Adjacent` row names a repository as `doc/maintainer/references.md` does, which carries its clone URL and how it relates, so the row adds only who owns it. A change here that needs a change there, before or after, becomes a `User Task` naming the repository and its owner, because the work lands outside this repo.
 
@@ -29,5 +29,4 @@ Name one owner per row, delete a row nobody holds, and repeat a `<component>` or
 | Releases | | Versions, when to release, and release notes |
 | Implementation | | Code structure, names inside a component, tuning constants, and other code choices no other row covers |
 | Implementation: `<component>` | | The same, for one component owned apart from the rest |
-| Review | | Approving an implementation change before it counts as done |
 | Adjacent: `<repository>` | | Changes this project needs in a parent, child, or sibling repository |

@@ -5,6 +5,7 @@ $ErrorActionPreference = 'Stop'
 $TopDir = Split-Path -Parent $PSScriptRoot
 $Hook = Join-Path $TopDir 'claude-code\hooks\code-reminder.ps1'
 . $Hook -LibraryOnly
+. (Join-Path $PSScriptRoot 'hook-process.ps1')
 
 $total = 0
 $failed = 0
@@ -48,6 +49,9 @@ try {
     Set-Content -LiteralPath $text ('{"type":"user","message":{"content":"' + (Get-CommonSentinel) + '"}}')
     New-Item -ItemType Directory -Force -Path (Join-Path $fixtureDir 'unread\subagents') | Out-Null
     Copy-Item -LiteralPath $read (Join-Path $fixtureDir 'unread\subagents\agent-sub.jsonl')
+    $accentedUnread = (Join-Path $fixtureDir "caf$([char]0xE9)\unread.jsonl").Replace('\', '/')
+    New-Item -ItemType Directory -Path (Split-Path -Parent $accentedUnread) | Out-Null
+    Copy-Item -LiteralPath $unread $accentedUnread
 
     $savedTmp = $env:TMP
     $env:TMP = $fixtureDir
@@ -60,9 +64,10 @@ try {
             @{ json = '{"session_id":"e2e-c","transcript_path":"' + $unread + '","agent_id":"sub","tool_input":{"file_path":"/repo/src/main.c"}}'; remind = $false; label = 'subagent that read common.md is silent' }
             @{ json = '{"session_id":"e2e-c","transcript_path":"' + $unread + '","tool_input":{"file_path":"/repo/README.md"}}'; remind = $false; label = 'prose edit is silent' }
             @{ json = '{"session_id":"e2e-d","transcript_path":"' + $missing + '","tool_input":{"file_path":"/repo/src/main.c"}}'; remind = $false; label = 'unreadable transcript is silent' }
+            @{ json = '{"session_id":"e2e-f","transcript_path":"' + $accentedUnread + '","tool_input":{"file_path":"/repo/src/main.c"}}'; remind = $true; label = 'transcript under a non-ASCII path is read' }
         )
         foreach ($request in $requests) {
-            $output = ($request.json | pwsh -NoProfile -File $Hook) -join ''
+            $output = Invoke-Hook $Hook $request.json
             $context = if ($output) { ($output | ConvertFrom-Json).hookSpecificOutput.additionalContext } else { '' }
             Test-Case $request.remind ($context -eq $Reminder) "end to end: $($request.label)"
         }
