@@ -24,11 +24,11 @@ Follow the subject to everything it touches: the code, tests, docs, git history,
 Research that would take a session of its own, such as profiling or a reproduction on hardware, becomes an item rather than a detour. A choice between fixes or designs stays open for whoever owns it: record the options research found as sub-bullets, with no lean, and give a choice the user owns its own `User Decision` item, as `practices/decisions.md` sorts them.
 
 ## 3. Ask
-Once more research would not change the list, ask as a questionnaire, under the questionnaire rule in `output-styles/concise-plus.md`:
+Once more research would not change the list, open the reply with a sentence or two on what the subject implies, the work in words and counts as `Chat reports` in `practices/agenda.md` describes, never a table of the planned items. The user wants "a short conversation turn with maybe a clarifying question about what action is implied by the data". Then ask, under the questionnaire rule in `output-styles/concise-plus.md`, only:
 - Each fact the work depends on that research could not reach, such as what a reporter meant, a deadline, or whether a concern applies where the user runs the code
-- The rank of each significant item, against the others and against the agenda's sections. The user: "I rank them at a high level trusting the agent to judge simple or low impact prioritization calls". So place simple or low-impact items yourself, and ask only the ranks that change what gets worked first
+- A rank that changes what gets worked first and that two reasonable orders could each claim. The user: "I rank them at a high level trusting the agent to judge simple or low impact prioritization calls". So place simple or low-impact items yourself, along with any order the evidence settles, such as the only doable work going first or a check of the data going before the decisions that rest on it, as uncontestable calls in `practices/decisions.md`
 
-Follow up where an answer raises a new question, and stop once nothing left would change the items. Triage always runs attended, so wait for the user's answers rather than placing an asked rank yourself.
+Where nothing is left to ask, go straight to the close. Follow up where an answer raises a new question, and stop once nothing left would change the items. Triage always runs attended, so wait for the user's answers rather than placing an asked rank yourself.
 
 ## 4. Close
 Close the run as `Closing a run` in `practices/reports.md` describes. It opens the items covering the work step 2 listed and removes none. Write each as `practices/agenda.md` directs, its inbox independence rule included: no item names an inbox asset, and detail too long for sub-bullets is distilled into a doc under `.agent/doc/` that the item links. Where the work is already an item, extend that item rather than adding a second. Insert each item where the ranking puts it. The body after the front matter is, leaving out an empty section:
@@ -44,6 +44,6 @@ Close the run as `Closing a run` in `practices/reports.md` describes. It opens t
 - <placement or other call> - <the alternative given up>
 ```
 
-Then report in a couple of lines, giving the agenda in counts as `Chat reports` in `practices/agenda.md` describes, and ask what to do next as a questionnaire, offering only these:
+Then report in a line or two, giving the agenda in counts as `Chat reports` in `practices/agenda.md` describes, with one short line per call listed under `Decided without asking`, and nothing the user already saw this run. Ask what to do next, offering only these, and where only one applies, as the single line the questionnaire rule calls for, such as "Want me to hand-check the misses now?":
 - **Implement now** - carry out the items this run opened, top first, in this session. Offer it only where one of them is doable now, neither blocked nor waiting on the user
 - **Delete the triaged inbox assets** - naming each, both those triaged and those skipped as already triaged. Offer it only where the subject held inbox assets. Delete only on the user's pick, with `bash practices/agent-dir/clear-inbox.sh --repo <repo> <name>...`, each name relative to the inbox

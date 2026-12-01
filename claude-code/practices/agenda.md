@@ -107,7 +107,9 @@ Wherever you report agenda state unasked, such as a task's closing reply, a skil
 
 Elaborate on an item unprompted where it is important or interesting enough to earn the user's attention, such as a decision that holds up much of the agenda or a surprising finding. Say what it is about in words, with its ID after, so the user can name it back.
 
-An answer to a question about which items, and a choice between items, name each one.
+Items you are about to open count as agenda state: the context of a question about them gives their number and kinds, never a table of the items or their options, which the agenda holds once they are written.
+
+An answer to a question about which items, and a choice between items, name each one. A question ranking items names only those whose rank it asks.
 
 ## What's next
 Answer "What's next on the agenda?" with the top item of the top section: what resolving it takes and why it ranks first, then a line each for the next two. Stop there. The user agrees or reorders, then asks next turn to implement it or to walk through its decisions. `/next` is the user's way to work the agenda in one run.
