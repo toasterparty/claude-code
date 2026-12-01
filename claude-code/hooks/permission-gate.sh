@@ -107,9 +107,9 @@ INLINE_FILE_WRITE_PATTERN='writeFile|appendFile|createWriteStream|write_text|wri
 # with case, since -I adds an include path.
 IN_PLACE_EDIT_PATTERN="$WORD_START"'([Pp][Ee][Rr][Ll]|[Rr][Uu][Bb][Yy])([[:blank:]]+-[^[:blank:]]*)*[[:blank:]]+-[[:alpha:]]*i([[:blank:]]|\.|$)'
 
-# Claude Code's own safety checks outrank this hook's allow and prompt, or refuse where nobody can
-# answer, so the shapes that trip them are denied here with a remedy. Where a check's reach is unclear,
-# the rule denies wider than it: a needless denial costs one retry, a missed one stalls the session.
+# Claude Code's own safety checks outrank this hook's allow and, under dontAsk, deny without naming a
+# fix, so the shapes that trip them are denied here with a remedy. Where a check's reach is unclear,
+# the rule denies wider than it: a needless denial costs one retry, a missed one leaves blind retries.
 # An rm target expands to the root when a variable in it is empty, unless ${VAR:?} aborts first.
 # PowerShell reads ${VAR:?} as a drive-qualified variable that expands to empty, so it guards nothing.
 GUARDED_EXPANSION_PATTERN='\$\{[A-Za-z_][A-Za-z0-9_]*:\?[^}]*\}'

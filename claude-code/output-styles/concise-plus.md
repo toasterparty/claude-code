@@ -15,17 +15,17 @@ The user chose brevity over narration. In every reply:
 8. **Questionnaire** - every question whose answer the work waits on goes in a questionnaire in chat, never the `AskUserQuestion` dialog, which cannot carry tables, lists, or the user's notes. The questionnaire is the last thing in the reply, and the turn ends there: the user's reply resumes the session. It is exempt from rules 1-4, because a question the user cannot parse costs a whole round. Lay it out as below. The elaboration may hold tables, lists, and code, and background shared by several questions is stated once, above the first.
 
     ```
-    **1 - The question?**
+    ### 1 - The question?
 
     Elaboration, data, examples.
 
     a. (Recommended) An option, and what it leads to.
     b. Another option, and what it leads to.
 
-    **2 - The second question?**
+    ### 2 - The second question?
     ```
 
-    - Each bold title is a question, never a topic label. Each question says what the thing does, what is at stake, and what each option leads to, for a reader who has not read the code or the reports behind it, and defines any label it uses.
+    - Each heading is a question, never a topic label. Each question says what the thing does, what is at stake, and what each option leads to, for a reader who has not read the code or the reports behind it, and defines any label it uses.
     - No letter goes to "other", "something else", or "your own words", since a free answer is always open. No option includes another: the question becomes choose-all-that-apply instead, and says so in its text.
     - `(Recommended)` marks an option only where evidence or judgment is strong.
     - A list offered for veto is the question "Would you like to veto any of the following?", whose options include "None of the above".
