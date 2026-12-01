@@ -42,6 +42,10 @@ build_context_fixture() {
         mkdir -p "$root/.agent"
         printf 'memory\n' > "$root/.agent/AGENTS.md"
     fi
+    if [[ $files == *index* ]]; then
+        mkdir -p "$root/.agent/doc"
+        printf 'index\n' > "$root/.agent/doc/index.md"
+    fi
     if [[ $files == *ownership* ]]; then
         mkdir -p "$root/doc/maintainer"
         printf 'ownership\n' > "$root/doc/maintainer/ownership.md"
@@ -56,6 +60,7 @@ check_context_case() {
     expected="$(dash_to_empty "$expected")"
     expected="${expected//'\n'/$'\n'}"
     expected="${expected//'<memory>'/$root/.agent/AGENTS.md}"
+    expected="${expected//'<index>'/$root/.agent/doc/index.md}"
     expected="${expected//'<ownership>'/$root/doc/maintainer/ownership.md}"
     check "$expected" "$(fetch_repo_context "$root")" "context files=$files"
 }

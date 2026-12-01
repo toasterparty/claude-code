@@ -302,7 +302,7 @@ fetch_usage_report() {
         fi
     done
     report="$(env "${unset_args[@]}" MSYS_NO_PATHCONV=1 timeout "$POLL_TIMEOUT_S" \
-        claude --model haiku --settings '{"disableAllHooks":true}' -p /usage < /dev/null 2>&1)" || status=$?
+        claude --model haiku --settings '{"disableAllHooks":true}' --no-session-persistence -p /usage < /dev/null 2>&1)" || status=$?
     ((status != TIMEOUT_STATUS)) || return 1
     printf '%s' "$report"
 }

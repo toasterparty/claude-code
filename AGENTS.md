@@ -11,4 +11,4 @@ Layout:
 
 The install scripts download the repo archive at the commit `main` points at and stamp it into `<claude home>/.deployed-commit`, which the session-start hook compares against `main`. An edit here changes nothing live until the user pushes and reruns install.
 
-Update the language file list in `claude-code/CLAUDE.md` (the code rule under `AI Rules`) and in the reminder text of `claude-code/hooks/code-reminder.*` whenever a file directly under `claude-code/languages/` is added or removed.
+Update the language file list in `claude-code/CLAUDE.md` (the code rule under `AI Rules`) and the rows of `claude-code/hooks/guidance-triggers.tsv` whenever a file directly under `claude-code/languages/` is added or removed. The table also lists every guidance file a path triggers, so a change to such a trigger goes there, with the matching entry under `Guidance files` in `CLAUDE.md` keeping only the triggers no path shows.

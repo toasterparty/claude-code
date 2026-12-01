@@ -315,7 +315,7 @@ function Get-UsageReport {
     $claude = Get-Command claude -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
     if (-not $claude) { return $null }
     $start = [System.Diagnostics.ProcessStartInfo]::new($claude.Source)
-    $start.Arguments = '--model haiku --settings "{\"disableAllHooks\":true}" -p /usage'
+    $start.Arguments = '--model haiku --settings "{\"disableAllHooks\":true}" --no-session-persistence -p /usage'
     $start.UseShellExecute = $false
     $start.CreateNoWindow = $true
     $start.RedirectStandardInput = $true

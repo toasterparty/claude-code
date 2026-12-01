@@ -32,6 +32,14 @@ foreach ($caseLine in Get-Content (Join-Path $PSScriptRoot 'status-line-cases.ts
     Test-Case $expected (Get-StatusLine $agendaLine) "an agenda holding only '$agendaLine'"
 }
 
+Test-Case 'Port the draw path' (Get-TitlePart 'fresh Port the draw path' 'dirty') 'a fresh title shows as is'
+Test-Case '(stale) Port the draw path' (Get-TitlePart 'stale Port the draw path' 'dirty') 'a stale title on a dirty tree is marked'
+Test-Case '' (Get-TitlePart 'stale Port the draw path' 'clean') 'a stale title on a clean tree is left out'
+Test-Case '' (Get-TitlePart '' 'dirty') 'no stored title shows nothing'
+Test-Case '1 user action --- Port the draw path' (Join-StatusParts '1 user action' 'Port the draw path') 'the title follows the counts'
+Test-Case 'Port the draw path' (Join-StatusParts '' 'Port the draw path') 'a title without counts shows alone'
+Test-Case '1 user action' (Join-StatusParts '1 user action' '') 'counts without a title show alone'
+
 # The status line end to end under Windows PowerShell, as install.ps1 registers it: Claude Code's status
 # JSON on stdin, the line or nothing on stdout. The ceiling keeps the fixture's non-repo directory from
 # finding a repo above the temp dir.
@@ -81,6 +89,22 @@ try {
         "# Board`r`n- #6 Flash the board ``User Task```r`n- #7 Flash the spare board ``User Task```r`n")
     Test-Line '2 unblocked agent tasks | 1 blocked agent task | 2 user actions | 2 user decisions' `
         (New-Request $repo) 'a split agenda counts the items of the index and every section file'
+
+    # The recommended commit title follows the counts. The first write lays out .agent/, which changes
+    # the working state, so the second records it as written.
+    $counts = '2 unblocked agent tasks | 1 blocked agent task | 2 user actions | 2 user decisions'
+    $notes = Join-Path $repo 'notes.txt'
+    [System.IO.File]::WriteAllText($notes, "one`n")
+    foreach ($write in 1, 2) {
+        bash (Join-Path $TopDir 'claude-code/practices/commit-title.sh') --repo $repo --title 'Port the draw path' | Out-Null
+    }
+    Test-Line "$counts --- Port the draw path" (New-Request $repo) 'a fresh title follows the counts'
+    Remove-Item -LiteralPath $notes
+    Test-Line $counts (New-Request $repo) 'a stale title on a clean tree is left out'
+    [System.IO.File]::WriteAllText($notes, "two`n")
+    Test-Line "$counts --- (stale) Port the draw path" (New-Request $repo) 'a stale title on a dirty tree is marked'
+    Remove-Item -LiteralPath $notes, (Join-Path $repo '.agent\commit-title.txt')
+
     Test-Line '' (New-Request (Join-Path $fixtureDir 'plain')) 'a directory outside any repo shows nothing'
     Test-Line '' '{"model":{"display_name":"Opus"}}' 'a request without a workspace shows nothing'
     # A repo root reaches the hook as git output, which PowerShell decodes on the console's code page.

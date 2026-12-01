@@ -1,6 +1,7 @@
 # SessionStart hook (Windows): title the session with its directory name, load the project memory in
 # <repo>/.agent/AGENTS.md, which Claude Code itself loads only once a file under .agent/ is read, then
-# the ownership doc in <repo>/doc/maintainer/ownership.md, which practices/ownership.md makes
+# the doc index in <repo>/.agent/doc/index.md, which sessions skipped when told to read it, then the
+# ownership doc in <repo>/doc/maintainer/ownership.md, which practices/ownership.md makes
 # mandatory reading, and warn the user when the deployed config lags main. Install stamps the deployed
 # commit beside hooks/. The root AGENTS.md loads natively through pluginConfigs in settings.json, so
 # printing it here would load it twice.
@@ -18,6 +19,7 @@ $LatestCommitUrl = 'https://api.github.com/repos/toasterparty/claude-code/commit
 $FetchTimeoutS = 3
 $ShortShaLen = 7
 $OwnershipLabel = 'ownership doc: route each decision to the owner of its role, as practices/ownership.md describes'
+$DocIndexLabel = 'doc index: read each doc when its line says a task needs it'
 # Claude Code exchanges hook JSON as UTF-8, but starts a hook on the OEM code page (437 in the US),
 # which the console streams and git's decoded output follow, and Windows PowerShell's Get-Content
 # reads a file without a byte-order mark as ANSI.
@@ -52,8 +54,9 @@ function Get-FileSection($path, $label) {
 
 function Get-RepoContext($root) {
     $memory = Get-FileSection (Join-Path $root '.agent/AGENTS.md') 'project memory'
+    $docIndex = Get-FileSection (Join-Path $root '.agent/doc/index.md') $DocIndexLabel
     $ownership = Get-FileSection (Join-Path $root 'doc/maintainer/ownership.md') $OwnershipLabel
-    (@($memory, $ownership) | Where-Object { $_ }) -join "`n`n"
+    (@($memory, $docIndex, $ownership) | Where-Object { $_ }) -join "`n`n"
 }
 
 function Get-DriftMessage($deployed, $latest) {

@@ -26,7 +26,7 @@
 # A tag in inline code inside the headline is not a tag either: only the spans ending the line are
 - #10 Rename the `User Task` tag to `User Action` in the agenda practice	1 unblocked agent task
 
-# A model tag alone leaves an item unblocked
+# A tag that decides no kind, such as a retired model tag, leaves an item unblocked
 - #11 Refine the status line twins `Opus`	1 unblocked agent task
 
 # An indented sub-bullet is context under an item, not an item

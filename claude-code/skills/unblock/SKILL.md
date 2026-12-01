@@ -9,7 +9,7 @@ disable-model-invocation: true
 
 The user has time to make the decisions and carry out the actions the agenda waits on, and each answer frees work the next `/next` run can take. Every session runs the same walk and asks in the same format, so the user always knows what comes next and how to answer it.
 
-Read `practices/agenda.md`, `practices/decisions.md`, and `.agent/doc/index.md` before anything else. Where the project has no agenda, or it holds no items, say so and stop.
+Read `practices/agenda.md` and `practices/decisions.md` before anything else. Where the project has no agenda, or it holds no items, say so and stop.
 
 The argument picks what to put to the user, and with none the session covers both:
 - `actions` - the `User Task` items only

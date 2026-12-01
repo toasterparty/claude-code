@@ -10,7 +10,7 @@ An orchestrator is a session that drives an objective through subagents and does
 
 Only Opus and above orchestrate, because the orchestrator must be able to judge and correct every subagent below it. On a lower model, say so in one line and stop.
 
-Read `practices/agenda.md`, `practices/decisions.md`, `practices/plans.md`, `practices/reports.md`, and `.agent/doc/index.md` before anything else: every section below relies on them.
+Read `practices/agenda.md`, `practices/decisions.md`, `practices/plans.md`, and `practices/reports.md` before anything else: every section below relies on them.
 
 ## Objective
 An objective given with the invocation is used as-is, and may be new work no agenda item names, such as an analysis. Without one, the objective is all the agenda work the run can do without the user, section by section in dependency order. Never narrow it to what you guess one run can finish, because the user, on sizing an orchestrated run: "be slightly more ambitious as I think agents underestimate what they can get done in a single opus orchestration session". A run that took one section as its objective was widened by the user mid-run, and went on to close 53 items with half its context to spare.
@@ -35,7 +35,7 @@ Schedule work that tracks a moving target, such as reference renders, fixtures r
 
 Do no work inline, however small, because the orchestrator's context is held in reserve for judging results and handling what its subagents did not expect. The orchestrator writes plans, reads diffs and findings, runs validation, and keeps the records.
 
-Never delegate to a model above your own, ranked Fable above Opus above Sonnet, because a weaker model cannot be trusted to judge a stronger one's work. An agenda item tagged with a model, as `practices/agenda.md` describes, goes to a subagent on that model without re-judging, because a session at or above that level already judged it.
+Never delegate to a model above your own, ranked Fable above Opus above Sonnet, because a weaker model cannot be trusted to judge a stronger one's work.
 
 Subagents edit the working tree directly, never a worktree, whose branch and merge back would need git writes the rules forbid. Each file belongs to one running subagent, named in its plan. Where two must share a file, each changes it only by an Edit made right after a fresh Read, never by a whole-file replacement through Write, `cp`, or a shell `>`, because one subagent's whole-file copy once erased another's edit. Where most of the remaining work waits on one subagent's files, narrow that subagent's ownership so the rest can proceed.
 

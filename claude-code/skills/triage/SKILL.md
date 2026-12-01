@@ -9,7 +9,7 @@ disable-model-invocation: true
 
 Triage turns a subject into ranked agenda items that cover all the outstanding work it implies, explicitly or implicitly, so that later sessions can take the work up from the agenda alone. You research and record, and make no design or solution judgment: a fix, design, or choice the subject calls for is work an item hands on, never a conclusion this run reaches. Question the user for what research cannot reach.
 
-Read `practices/agenda.md` and `.agent/doc/index.md` first. The run always updates the agenda and never asks whether to.
+Read `practices/agenda.md` first. The run always updates the agenda and never asks whether to.
 
 ## 1. Subject
 The argument is the subject: anything that implies work for this project, such as information reachable only through an MCP tool, a newly opened ticket, new failing tests, an investigation report like a risk analysis, a peer's comment, an area of concern, or a recent code change with functional implications. Without an argument, the subject is the contents of `.agent/inbox/`, each asset or group of related assets triaged in turn.

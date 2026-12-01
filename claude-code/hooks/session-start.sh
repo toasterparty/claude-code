@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # SessionStart hook (Linux/MacOS): title the session with its directory name, load the project memory
 # in <repo>/.agent/AGENTS.md, which Claude Code itself loads only once a file under .agent/ is read,
-# then the ownership doc in <repo>/doc/maintainer/ownership.md, which practices/ownership.md makes
+# then the doc index in <repo>/.agent/doc/index.md, which sessions skipped when told to read it, then
+# the ownership doc in <repo>/doc/maintainer/ownership.md, which practices/ownership.md makes
 # mandatory reading, and warn the user when the deployed config lags main. Install stamps the deployed
 # commit beside hooks/. The root AGENTS.md loads natively through pluginConfigs in settings.json, so
 # printing it here would load it twice.
@@ -14,6 +15,7 @@ LATEST_COMMIT_URL='https://api.github.com/repos/toasterparty/claude-code/commits
 FETCH_TIMEOUT_S=3
 SHORT_SHA_LEN=7
 OWNERSHIP_LABEL='ownership doc: route each decision to the owner of its role, as practices/ownership.md describes'
+DOC_INDEX_LABEL='doc index: read each doc when its line says a task needs it'
 
 # A resumed session already holds the context it loaded at its start.
 CONTEXT_SOURCES='^(startup|clear|compact)$'
@@ -43,14 +45,15 @@ fetch_file_section() {
 }
 
 fetch_repo_context() {
-    local root="$1" memory ownership
-    memory="$(fetch_file_section "$root/.agent/AGENTS.md" 'project memory')"
-    ownership="$(fetch_file_section "$root/doc/maintainer/ownership.md" "$OWNERSHIP_LABEL")"
-    if [[ -z $memory || -z $ownership ]]; then
-        printf '%s%s' "$memory" "$ownership"
-        return
-    fi
-    printf '%s\n\n%s' "$memory" "$ownership"
+    local root="$1" section joined=''
+    for section in \
+        "$(fetch_file_section "$root/.agent/AGENTS.md" 'project memory')" \
+        "$(fetch_file_section "$root/.agent/doc/index.md" "$DOC_INDEX_LABEL")" \
+        "$(fetch_file_section "$root/doc/maintainer/ownership.md" "$OWNERSHIP_LABEL")"; do
+        [[ -n $section ]] || continue
+        joined+="${joined:+$'\n\n'}$section"
+    done
+    printf '%s' "$joined"
 }
 
 calc_drift_message() {

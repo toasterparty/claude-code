@@ -1,0 +1,62 @@
+# Guidance files a call triggers, comma-separated in injection order or - for none, tab, tool name,
+# tab, the path in its input. Both hooks must agree on every line, and both read the deployed
+# claude-code/hooks/guidance-triggers.tsv. Blank lines and # lines are skipped. A missing third field
+# stands for a call with no path.
+
+# Markdown and everything the deliverable directory holds is prose
+languages/english.md	Write	/repo/docs/design.md
+languages/english.md	Edit	C:\Users\x\repo\README.md
+languages/english.md,practices/agent-dir.md	Write	/repo/.agent/outbox/data/table.csv
+languages/english.md	Edit	/repo/NOTES.MD
+-	Read	/repo/docs/design.md
+-	Write	/repo/notes.markdown
+-	Write	/repo/schema.mdx
+
+# Code brings the common rules, testing and failures, then the language's own file where one exists
+languages/common.md,practices/testing.md,practices/failures.md	Edit	/repo/src/client/app.ts
+languages/common.md,practices/testing.md,practices/failures.md	Edit	C:\repo\hooks\gate.ps1
+languages/common.md,practices/testing.md,practices/failures.md,languages/bash.md	Write	/repo/install.sh
+languages/common.md,practices/testing.md,practices/failures.md,languages/c.md	Edit	/repo/src/main.c
+languages/common.md,practices/testing.md,practices/failures.md,languages/c.md	Edit	/repo/include/main.h
+languages/common.md,practices/testing.md,practices/failures.md,languages/python.md	Edit	/repo/tools/bake.py
+languages/common.md,practices/testing.md,practices/failures.md,languages/make.md	Edit	/repo/Makefile
+languages/common.md,practices/testing.md,practices/failures.md,languages/make.md	Edit	/repo/build/rules.mk
+languages/common.md,practices/testing.md,practices/failures.md	Edit	/repo/src/main.cpp
+-	Read	/repo/src/main.c
+-	Edit	/repo/src/main.c.orig
+-	Edit	/repo/settings.json
+
+# The agent directory, on a search or edit but not a plain read
+practices/agent-dir.md	Grep	/repo/.agent
+practices/agent-dir.md	Glob	C:\repo\.agent\doc
+languages/common.md,practices/testing.md,practices/failures.md,languages/python.md,practices/agent-dir.md	Write	/repo/.agent/scripts/digest.py
+practices/agent-dir.md	Edit	/repo/.agent/doc/index.md
+languages/english.md,practices/agent-dir.md	Write	/repo/.agent/outbox/review.md
+-	Read	/repo/.agent/doc/index.md
+-	Grep	/repo/.agents
+-	Grep	/repo/not.agent/doc
+
+# Agent instructions
+languages/english.md,practices/agent-dir.md	Edit	/repo/AGENTS.md
+languages/english.md,practices/agent-dir.md	Write	/repo/CLAUDE.md
+languages/english.md	Write	/repo/docs/MY_AGENTS.md
+
+# The agenda, reports and scratch clones, on a read too
+practices/agenda.md	Read	/repo/.agent/doc/agenda.md
+practices/agenda.md	Read	C:\repo\.agent\doc\agenda\hooks.md
+practices/agent-dir.md,practices/agenda.md	Edit	/repo/.agent/doc/agenda.md
+-	Read	/repo/.agent/doc/agenda-log.md
+practices/reports.md	Read	/repo/.agent/reports/20261201a-next.md
+practices/agent-dir.md,practices/reports.md	Glob	/repo/.agent/reports
+languages/english.md,practices/agent-dir.md,practices/reports.md	Write	/repo/.agent/reports/20261201a-next.md
+practices/scratch-clones.md	Read	/repo/.agent/git/upstream/src/main.c
+practices/agent-dir.md,practices/scratch-clones.md	Grep	/repo/.agent/git/upstream
+-	Read	/repo/.agent/gitignore
+
+# The ownership doc, on an edit
+languages/english.md,practices/ownership.md	Edit	/repo/doc/maintainer/ownership.md
+-	Read	/repo/doc/maintainer/ownership.md
+
+# Other tools and calls without a path decide nothing
+-	Bash	/repo/.agent/doc/agenda.md
+-	Write

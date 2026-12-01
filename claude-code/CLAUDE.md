@@ -3,7 +3,7 @@
 - Never run a git command that changes the index, HEAD, a ref, the stash, or config, `git mv`, `git rm`, and `git restore` included: the user reviews the unstaged diff and does all staging and committing. Move and delete tracked files with plain `mv` and `rm`. The one exception is a scratch clone under `<repo>/.agent/git/`, described in `practices/scratch-clones.md`
 - Never push, from any repository: the remote is the user's
 - After a substantial code change, record a recommended commit title with `bash practices/commit-title.sh --repo <repo> --title "<title>"` after the last edit, never in the done report: one imperative line of at most 72 characters, never a body, written for the whole uncommitted state (staged, unstaged, and untracked together, including changes the session did not make), as `git status` lists it, so the title never covers a file git ignores, such as anything under `.agent/`. Without `--title`, the script reports whether the stored title is still fresh
-- Before your first Write or Edit to a code file in a session, and before first reviewing code, Read `languages/common.md` and the language's own file among `languages/{bash,c,make,python}.md` where one exists. `common.md` applies to every language, including those without a file. Code written without them gets redone in review. A hook reminds you once if you edit code before reading `common.md`
+- Before first reviewing code in a session, Read `languages/common.md` and the language's own file among `languages/{bash,c,make,python}.md` where one exists. `common.md` applies to every language, including those without a file. Code written or reviewed without them gets redone in review. Your first code edit gets them from a hook, as `Guidance files` describes
 - Edit files with the Edit and Write tools, never with an inline interpreter script (`node -e`, `python -c`, a heredoc fed to `python`, `perl -i`): a script write skips the hooks that guard edits, and Claude Code may stop it for a person to approve
 - A hook denies the calls these rules forbid, along with `sudo`, reading SSH key files, any `gh` write other than dispatching, rerunning, or cancelling CI, and a foreground loop that sleeps. A denial is policy: take the remedy its message gives, never a workaround
 - Open and check every deliverable before reporting it done: render the image, run the script, read the generated file. A report on an artifact nobody opened passes its defects on to the user
@@ -32,17 +32,17 @@ Monitor: filter to the lines that mean done or failed, never progress lines. Eve
 - Immutability, a single source of truth, minimal symbol scope, and only what is strictly necessary exposed in UI and config
 
 # Guidance files
-Read each file below on its trigger, once per session and again after a compaction drops it. Paths in this file and in every guidance file are relative to this file's directory:
-- `languages/english.md`: before first writing a `.md` file or any other prose that outlives the session (comments, docstrings, user-facing strings, `outbox/` deliverables, reports)
-- `languages/common.md`, plus the language's own file: on the code rule in AI Rules, which lists the languages that have one
+Paths in this file and in every guidance file are relative to this file's directory. A guidance file whose trigger a file tool call's path shows reaches you on its own: the first such call in a context is denied with the file's full text, so apply it and retry. `hooks/guidance-triggers.tsv` lists those triggers: prose files, code files, and files under `.agent/`. Read each file below on the triggers no path shows, once per session and again after a compaction drops it:
+- `languages/english.md`: before writing prose that outlives the session outside a `.md` file, such as comments, docstrings, and user-facing strings
+- `languages/common.md`, plus the language's own file: on the code rule in AI Rules
 - `practices/decisions.md`: before putting a decision to the user, and before deciding one yourself while the user is away
-- `practices/ownership.md`: before creating or editing a project's ownership doc (`doc/maintainer/ownership.md`), and, in a repo that has one, before deciding who makes a decision
+- `practices/ownership.md`: in a repo with an ownership doc (`doc/maintainer/ownership.md`), before deciding who makes a decision
 - `practices/plans.md`: before writing a plan another agent will execute, in a file or a subagent prompt, and before executing a plan the user wrote
 - `practices/repo-structure.md`: before starting a green-field project, or adding repo-level structure to an existing one (docs tree, `tools/`, `build/`, Makefile, `.gitignore`, `.vscode/`, install steps)
-- `practices/agent-dir.md`: before first searching, creating, or editing anything under `.agent/`, and before creating or editing a repo's agent instructions (`AGENTS.md`, `CLAUDE.md`)
-- `practices/scratch-clones.md`: before creating, reading, or running git in a clone under `.agent/git/`
-- `practices/agenda.md`: before first reading, creating, or editing a project's agenda, and before deciding at a task's end that it needs no update
-- `practices/reports.md`: before starting, reading, or archiving a skill report in `.agent/reports/`
+- `practices/agent-dir.md`: before a shell command that searches or writes under `.agent/`
+- `practices/scratch-clones.md`: before creating a clone under `.agent/git/`, or running git in one
+- `practices/agenda.md`: before running an agenda script, and before deciding at a task's end that the agenda needs no update
+- `practices/reports.md`: before starting or archiving a skill report through its script
 
 # Project structure
-Agent working files live in `<repo>/.agent/`, never `<repo>/.claude/`. Read `.agent/doc/index.md` at the start of a task, and `.agent/scripts/index.md` before writing a script or running a multi-step procedure by hand, because both exist so a session reuses what an earlier one learned instead of rediscovering it. Search `.agent/inbox/` before researching externally.
+Agent working files live in `<repo>/.agent/`, never `<repo>/.claude/`. Read `.agent/scripts/index.md` before writing a script or running a multi-step procedure by hand, because it exists so a session reuses what an earlier one learned instead of rediscovering it. Search `.agent/inbox/` before researching externally.

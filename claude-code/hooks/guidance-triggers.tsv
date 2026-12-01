@@ -1,0 +1,21 @@
+# Path triggers of the guidance files, read by guidance-gate.sh and guidance-gate.ps1. Columns: the
+# tools whose call can trigger, comma-separated; the path pattern; a pattern exempting a path the first
+# one matches, or -; the guidance files the call puts in context, comma-separated and relative to the
+# Claude home. Patterns are extended regexes, matched case-insensitively against the path with `/` as
+# its separator. A row only ever names exact paths and extensions, never a guess at what a file is for,
+# which is why testing.md and failures.md ride along with common.md on every code edit.
+#
+# A call triggering several rows gets each file once, in table order.
+
+Write,Edit,NotebookEdit	(\.md$|(^|/)\.agent/outbox/)	(^|/)\.agent/(doc|scripts)/	languages/english.md
+Write,Edit,NotebookEdit	(\.(sh|bash|ps1|psm1|py|c|h|cc|cpp|hpp|rs|ts|tsx|js|jsx|mjs|cjs|go|java|kt|cs|rb|lua|swift|zig|mk)|(^|/)(gnu)?makefile)$	-	languages/common.md,practices/testing.md,practices/failures.md
+Write,Edit,NotebookEdit	\.(sh|bash)$	-	languages/bash.md
+Write,Edit,NotebookEdit	\.(c|h)$	-	languages/c.md
+Write,Edit,NotebookEdit	\.py$	-	languages/python.md
+Write,Edit,NotebookEdit	(\.mk|(^|/)(gnu)?makefile)$	-	languages/make.md
+Glob,Grep,Write,Edit,NotebookEdit	(^|/)\.agent(/|$)	-	practices/agent-dir.md
+Write,Edit	(^|/)(agents|claude)\.md$	-	practices/agent-dir.md
+Read,Glob,Grep,Write,Edit	(^|/)\.agent/doc/agenda(\.md$|/)	-	practices/agenda.md
+Read,Glob,Grep,Write,Edit	(^|/)\.agent/reports(/|$)	-	practices/reports.md
+Read,Glob,Grep,Write,Edit	(^|/)\.agent/git(/|$)	-	practices/scratch-clones.md
+Write,Edit	(^|/)doc/maintainer/ownership\.md$	-	practices/ownership.md

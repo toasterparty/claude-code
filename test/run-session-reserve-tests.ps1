@@ -284,8 +284,8 @@ try {
     $refresh ='{"hook_event_name":"PostToolUse","session_id":"s6","tool_name":"Bash"}'
     Test-Case '' (Invoke-Hook $deployedPoll $refresh) 'refresh: prints nothing'
     Test-Case '' (Invoke-Hook $deployedPoll $refresh) 'refresh: prints nothing the second time'
-    Test-Case 'args=--model haiku --settings "{\"disableAllHooks\":true}" -p /usage session= config=C:\fixture\home' `
-        ((Get-Content -LiteralPath $claudeLog) -join "`n") 'refresh: a stale cache runs claude once, with no hooks, keeping only CLAUDE_CONFIG_DIR'
+    Test-Case 'args=--model haiku --settings "{\"disableAllHooks\":true}" --no-session-persistence -p /usage session= config=C:\fixture\home' `
+        ((Get-Content -LiteralPath $claudeLog) -join "`n") 'refresh: a stale cache runs claude once, with no hooks or saved transcript, keeping only CLAUDE_CONFIG_DIR'
     Test-Case 27 (Split-UsageLine (Get-FileLine (Join-Path $state 'usage'))).Pct 'refresh: the report lands in the cache'
     Test-Case $false (Test-Path (Join-Path $sessions 'stale')) 'refresh: prunes a stale session directory'
     Test-Case $true (Test-Path (Join-Path $sessions 's1')) 'refresh: keeps a live session directory'

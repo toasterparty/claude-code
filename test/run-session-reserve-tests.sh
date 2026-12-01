@@ -308,8 +308,8 @@ mkdir -p "$state/sessions/stale"
 touch -d "@$((now - 90000))" "$state/sessions/stale"
 check '' "$(refresh)" 'refresh: prints nothing'
 check '' "$(refresh)" 'refresh: prints nothing the second time'
-check 'args=--model haiku --settings {"disableAllHooks":true} -p /usage session= config=/fixture/home' \
-    "$(cat "$FIXTURE_DIR/claude.log")" 'refresh: a stale cache runs claude once, with no hooks, keeping only CLAUDE_CONFIG_DIR'
+check 'args=--model haiku --settings {"disableAllHooks":true} --no-session-persistence -p /usage session= config=/fixture/home' \
+    "$(cat "$FIXTURE_DIR/claude.log")" 'refresh: a stale cache runs claude once, with no hooks or saved transcript, keeping only CLAUDE_CONFIG_DIR'
 read -r _ cached_pct _ < "$state/usage"
 check 27 "$cached_pct" 'refresh: the report lands in the cache'
 check 0 "$([[ -e $state/sessions/stale ]] && echo 1 || echo 0)" 'refresh: prunes a stale session directory'

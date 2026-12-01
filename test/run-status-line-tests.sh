@@ -33,6 +33,14 @@ while IFS=$'\t' read -r agenda_line expected; do
         "an agenda holding only '$agenda_line'"
 done < "$SCRIPT_DIR/status-line-cases.tsv"
 
+check 'Port the draw path' "$(calc_title_part 'fresh Port the draw path' dirty)" 'a fresh title shows as is'
+check '(stale) Port the draw path' "$(calc_title_part 'stale Port the draw path' dirty)" 'a stale title on a dirty tree is marked'
+check '' "$(calc_title_part 'stale Port the draw path' clean)" 'a stale title on a clean tree is left out'
+check '' "$(calc_title_part '' dirty)" 'no stored title shows nothing'
+check '1 user action --- Port the draw path' "$(join_status_parts '1 user action' 'Port the draw path')" 'the title follows the counts'
+check 'Port the draw path' "$(join_status_parts '' 'Port the draw path')" 'a title without counts shows alone'
+check '1 user action' "$(join_status_parts '1 user action' '')" 'counts without a title show alone'
+
 # The status line end to end: Claude Code's status JSON on stdin, the line or nothing on stdout.
 # The ceiling keeps the fixture's non-repo directory from finding a repo above the temp dir.
 FIXTURE_DIR="$(mktemp -d)"
@@ -80,6 +88,21 @@ printf '# Board\r\n- #6 Flash the board `User Task`\r\n- #7 Flash the spare boar
     > "$doc_dir/agenda/board.md"
 expect_line '2 unblocked agent tasks | 1 blocked agent task | 2 user actions | 2 user decisions' \
     "$(request_for "$repo")" 'a split agenda counts the items of the index and every section file'
+
+# The recommended commit title follows the counts. The first write lays out .agent/, which changes
+# the working state, so the second records it as written.
+counts='2 unblocked agent tasks | 1 blocked agent task | 2 user actions | 2 user decisions'
+printf 'one\n' > "$repo/notes.txt"
+for _ in 1 2; do
+    bash "$TOP_DIR/claude-code/practices/commit-title.sh" --repo "$repo" --title 'Port the draw path' > /dev/null
+done
+expect_line "$counts --- Port the draw path" "$(request_for "$repo")" 'a fresh title follows the counts'
+rm "$repo/notes.txt"
+expect_line "$counts" "$(request_for "$repo")" 'a stale title on a clean tree is left out'
+printf 'two\n' > "$repo/notes.txt"
+expect_line "$counts --- (stale) Port the draw path" "$(request_for "$repo")" 'a stale title on a dirty tree is marked'
+rm "$repo/notes.txt" "$repo/.agent/commit-title.txt"
+
 expect_line '' "$(request_for "$FIXTURE_DIR/plain")" 'a directory outside any repo shows nothing'
 expect_line '' '{"model":{"display_name":"Opus"}}' 'a request without a workspace shows nothing'
 # A non-ASCII repo root, which the .ps1 twin has to read from git output intact.

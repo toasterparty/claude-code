@@ -52,10 +52,9 @@ function Merge-Json($base, $overlay) {
 function Resolve-HookPlaceholders($json) {
     $gates = [ordered]@{
         '{{PERMISSION_GATE}}'      = 'permission-gate.ps1'
-        '{{PROSE_GATE}}'           = 'prose-gate.ps1'
+        '{{GUIDANCE_GATE}}'        = 'guidance-gate.ps1'
         '{{SESSION_START}}'        = 'session-start.ps1'
         '{{AGENDA_REMINDER}}'      = 'agenda-reminder.ps1'
-        '{{CODE_REMINDER}}'        = 'code-reminder.ps1'
         '{{STATUS_LINE}}'          = 'status-line.ps1'
         '{{SESSION_RESERVE}}'      = 'session-reserve.ps1'
         '{{SESSION_RESERVE_POLL}}' = 'session-reserve-poll.ps1'
