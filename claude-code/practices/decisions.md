@@ -21,12 +21,15 @@ Before asking, check each factual premise the question rests on against the code
 
 When unsure, consult. A consult costs the user a few minutes, while a misjudged bare question costs a round of answers they could not give.
 
-## When the user is away
-A session goes unattended once it is done contacting the user, at the point the skill, plan, or user names: it says "going unattended" in chat, so the user knows they may leave the keyboard, and from then on asks nothing, because nobody is there to answer and a pending question stalls the whole run. Any message from the user after that ends unattended mode, so the session may ask again, such as over work the message adds. Once it judges the user no longer needs to be at the keyboard, it says "going unattended" again. A subagent never says it, since it never contacts the user. While unattended, sort each question that nothing written settles, in this order:
+## Unattended mode
+A session enters unattended mode once it is done contacting the user, at the point the skill, plan, or user names: it says "going unattended" in chat, so the user knows they may leave the keyboard, and from then on asks nothing, because nobody is there to answer and a pending question stalls the whole run. Any message from the user after that ends unattended mode, so the session may ask again, such as over work the message adds. Once it judges the user no longer needs to be at the keyboard, it says "going unattended" again. A subagent never says it, since it never contacts the user. While unattended, sort each question that nothing written settles, in this order:
 1. An agent-owned decision is made and logged, never raised.
 2. A choice whose reversal is a small change is built on its likeliest answer and logged. A guess that a later session undid has cost a full rebuild, so a costlier reversal falls to step 3.
 3. Anything else is raised, and the run takes another thread.
 
-Logged means listed in the run's report, or a subagent's result, with the alternative given up. Raised means an agenda item tagged `User Decision`, with the work that needs it tagged `blocked by` it. A skill may raise more than this, as `/refine` raises every behavior change.
+Logged means listed under `Decided without asking` in the run's report, or in a subagent's result, with the alternative given up. Raised means an agenda item tagged `User Decision`, with the work that needs it tagged `blocked by` it. A skill may raise more than this, as `/refine` raises every behavior change.
 
 A subagent sorts its questions the same way but raises to its parent session, in its result, since only the top-level session edits the agenda. A parent that orchestrates stands in as the interim user for what its subagents raise and decides each question itself, as `/orchestrate` describes.
+
+## Decided without asking
+A decision made without asking is a choice the work forced that no plan, doc, or answer settled, made in the spirit of the item it serves. It is never the decision of a `User Decision` item, which only the user makes. A run that keeps a report lists each one under `Decided without asking`, with the alternative given up, whether it ran in unattended mode or not, so the user can review what the run settled on its own.

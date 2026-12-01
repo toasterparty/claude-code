@@ -87,7 +87,6 @@ try {
     Test-Case $true (Test-InContext (Join-Path $fixtureDir 'absent.jsonl') $commonSentinel $commonPattern) 'an unreadable transcript fails open'
     Test-Case $true (Test-InContext $fixtureDir $commonSentinel $commonPattern) 'a directory as transcript fails open'
 
-    # Suspect: the .sh twin matches the transcript case-sensitively and does not count this read.
     $readCased = Write-Fixture 'read-cased.jsonl' '{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Read","input":{"file_path":"C:\\Users\\x\\.claude\\Languages\\Common.md"}}]}}'
     Test-Case $true (Test-InContext $readCased $commonSentinel $commonPattern) 'a read of common.md under other casing'
 

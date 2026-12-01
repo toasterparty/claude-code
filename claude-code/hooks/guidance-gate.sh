@@ -65,9 +65,12 @@ calc_read_pattern() {
 }
 
 # One pass, so the file may be a pipe. ENVIRON rather than -v, which would unescape the pattern.
+# Case-insensitive like the .ps1 twin, through tolower since mawk lacks IGNORECASE.
 file_holds_guidance() {
     SENTINEL="$2" PATTERN="$3" awk '
-        (ENVIRON["SENTINEL"] != "" && index($0, ENVIRON["SENTINEL"])) || $0 ~ ENVIRON["PATTERN"] { found = 1; exit }
+        BEGIN { sentinel = tolower(ENVIRON["SENTINEL"]); pattern = tolower(ENVIRON["PATTERN"]) }
+        { line = tolower($0) }
+        (sentinel != "" && index(line, sentinel)) || line ~ pattern { found = 1; exit }
         END { exit !found }
     ' "$1"
 }

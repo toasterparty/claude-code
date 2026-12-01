@@ -79,11 +79,10 @@ check 0 "$(in_context "$FIXTURE_DIR/project-agenda.jsonl" '' "$agenda_pattern")"
 check 1 "$(in_context "$FIXTURE_DIR/absent.jsonl" "$common_sentinel" "$common_pattern")" 'an unreadable transcript fails open'
 check 1 "$(in_context "$FIXTURE_DIR" "$common_sentinel" "$common_pattern")" 'a directory as transcript fails open'
 
-# Suspect: the .ps1 twin matches the transcript case-insensitively and counts this read.
 cat >"$FIXTURE_DIR/read-cased.jsonl" <<'EOF'
 {"type":"assistant","message":{"content":[{"type":"tool_use","name":"Read","input":{"file_path":"C:\\Users\\x\\.claude\\Languages\\Common.md"}}]}}
 EOF
-check 0 "$(in_context "$FIXTURE_DIR/read-cased.jsonl" "$common_sentinel" "$common_pattern")" 'a read of common.md under other casing'
+check 1 "$(in_context "$FIXTURE_DIR/read-cased.jsonl" "$common_sentinel" "$common_pattern")" 'a read of common.md under other casing'
 
 run_gate() {
     jq -cn --arg tool "$1" --arg path "$2" --arg transcript "$3" --arg agent_id "${4:-}" --arg field "${5:-file_path}" \

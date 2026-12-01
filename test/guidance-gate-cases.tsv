@@ -12,16 +12,16 @@ languages/english.md	Edit	/repo/NOTES.MD
 -	Write	/repo/notes.markdown
 -	Write	/repo/schema.mdx
 
-# Code brings the common rules, testing and failures, then the language's own file where one exists
-languages/common.md,practices/testing.md,practices/failures.md	Edit	/repo/src/client/app.ts
-languages/common.md,practices/testing.md,practices/failures.md	Edit	C:\repo\hooks\gate.ps1
-languages/common.md,practices/testing.md,practices/failures.md,languages/bash.md	Write	/repo/install.sh
-languages/common.md,practices/testing.md,practices/failures.md,languages/c.md	Edit	/repo/src/main.c
-languages/common.md,practices/testing.md,practices/failures.md,languages/c.md	Edit	/repo/include/main.h
-languages/common.md,practices/testing.md,practices/failures.md,languages/python.md	Edit	/repo/tools/bake.py
-languages/common.md,practices/testing.md,practices/failures.md,languages/make.md	Edit	/repo/Makefile
-languages/common.md,practices/testing.md,practices/failures.md,languages/make.md	Edit	/repo/build/rules.mk
-languages/common.md,practices/testing.md,practices/failures.md	Edit	/repo/src/main.cpp
+# Code brings the common rules, testing, failures and debugging, then the language's own file where one exists
+languages/common.md,practices/testing.md,practices/failures.md,practices/debugging.md	Edit	/repo/src/client/app.ts
+languages/common.md,practices/testing.md,practices/failures.md,practices/debugging.md	Edit	C:\repo\hooks\gate.ps1
+languages/common.md,practices/testing.md,practices/failures.md,practices/debugging.md,languages/bash.md	Write	/repo/install.sh
+languages/common.md,practices/testing.md,practices/failures.md,practices/debugging.md,languages/c.md	Edit	/repo/src/main.c
+languages/common.md,practices/testing.md,practices/failures.md,practices/debugging.md,languages/c.md	Edit	/repo/include/main.h
+languages/common.md,practices/testing.md,practices/failures.md,practices/debugging.md,languages/python.md	Edit	/repo/tools/bake.py
+languages/common.md,practices/testing.md,practices/failures.md,practices/debugging.md,languages/make.md	Edit	/repo/Makefile
+languages/common.md,practices/testing.md,practices/failures.md,practices/debugging.md,languages/make.md	Edit	/repo/build/rules.mk
+languages/common.md,practices/testing.md,practices/failures.md,practices/debugging.md	Edit	/repo/src/main.cpp
 -	Read	/repo/src/main.c
 -	Edit	/repo/src/main.c.orig
 -	Edit	/repo/settings.json
@@ -29,7 +29,7 @@ languages/common.md,practices/testing.md,practices/failures.md	Edit	/repo/src/ma
 # The agent directory, on a search or edit but not a plain read
 practices/agent-dir.md	Grep	/repo/.agent
 practices/agent-dir.md	Glob	C:\repo\.agent\doc
-languages/common.md,practices/testing.md,practices/failures.md,languages/python.md,practices/agent-dir.md	Write	/repo/.agent/scripts/digest.py
+languages/common.md,practices/testing.md,practices/failures.md,practices/debugging.md,languages/python.md,practices/agent-dir.md	Write	/repo/.agent/scripts/digest.py
 practices/agent-dir.md	Edit	/repo/.agent/doc/index.md
 languages/english.md,practices/agent-dir.md	Write	/repo/.agent/outbox/review.md
 -	Read	/repo/.agent/doc/index.md

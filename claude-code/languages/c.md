@@ -3,7 +3,8 @@
 Assume modern GCC, C99+, unless evidence says otherwise. Prefer data-oriented design.
 
 ## Language & safety
-- Keep the preprocessor to header guards, constants, and small helpers like `BIT`/`ARRAY_LEN`; avoid macros containing logic and conditional-compilation feature gates.
+- Keep the preprocessor to header guards, constants, and small helpers like `BIT`/`ARRAY_LEN`; avoid macros containing logic.
+- Conditional compilation costs readability: refactor toward code where what is compiled stays easy to tell. Accept it where the behavior it buys outweighs that cost.
 - No bit fields; use `BIT` macros.
 - Prefer a compiler error over a runtime failure, and a runtime failure over a panic.
 - Fix every compiler warning within the current task's scope.

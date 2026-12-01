@@ -215,7 +215,7 @@ REASON_RM='Claude Code refuses an rm whose target could expand to the root, and 
 REASON_RM_AFTER_CD='Claude Code refuses an rm of dir/* or * in a command that also changes directory, since it cannot tell which directory the glob reaches, and no hook can clear that refusal. Run the rm in a command with no cd, naming the directory from the working directory or by its absolute path, as in rm -f build/out/*.'
 REASON_RM_POWERSHELL='Claude Code may refuse an rm whose target could expand to the root, and no hook can clear that refusal. Call Remove-Item by name and throw first if any variable in its path is empty. ${VAR:?} is Bash syntax, which PowerShell expands to empty.'
 REASON_SED='Claude Code refuses sed on a file under a Claude home (~/.claude*), and no hook can clear that refusal. Read the file with grep, cat or the Read tool instead.'
-REASON_ASK_USER_QUESTION='Questions to the user are asked in chat, not through AskUserQuestion. Write them as a questionnaire under the questionnaire rule in output-styles/concise-plus.md, make it the last thing in the reply, and end the turn. In a subagent, or while the user is away, sort each question as practices/decisions.md directs instead.'
+REASON_ASK_USER_QUESTION='Questions to the user are asked in chat, not through AskUserQuestion. Write them as a questionnaire under the questionnaire rule in output-styles/concise-plus.md, make it the last thing in the reply, and end the turn. In a subagent, or in unattended mode, sort each question as practices/decisions.md directs instead.'
 
 # Line by line like grep, but in-process, since a fork costs a visible delay under Git Bash.
 matches() {

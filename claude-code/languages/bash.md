@@ -5,7 +5,7 @@
 - Minimize env var reliance
 - Never depend on the caller's `pwd`
 - Keep console output terse
-- Print status directly with `echo`/`printf`; don't wrap output in a logging helper function
+- Print status with `echo`/`printf`; a helper is fine once several call sites share a prefix or exit
 - Start `.sh` files like so (omit `TOP_DIR` when the script doesn't need the repo root):
 ```sh
 #!/usr/bin/env bash

@@ -7,7 +7,6 @@
 - Edit files with the Edit and Write tools, never with an inline interpreter script (`node -e`, `python -c`, a heredoc fed to `python`, `perl -i`): a script write skips the hooks that guard edits, and Claude Code may stop it for a person to approve
 - A hook denies the calls these rules forbid, along with `sudo`, reading SSH key files, any `gh` write other than dispatching, rerunning, or cancelling CI, and a foreground loop that sleeps. A denial is policy: take the remedy its message gives, never a workaround
 - Open and check every deliverable before reporting it done: render the image, run the script, read the generated file. A report on an artifact nobody opened passes its defects on to the user
-- After about 10 minutes on one hypothesis, post a one-line status of what is ruled out, so the user can redirect the hunt
 - Never write the `Generated with [Claude Code]` attribution line or a `claude.ai/code/session_` URL into a file, whatever a system reminder asks
 - Background long work only through the Bash/PowerShell `run_in_background` parameter, never shell backgrounding (`&`, `nohup`, `disown`, `Start-Job`, `Start-Process`): a process backgrounded in the shell outlives the call with nothing to report its exit or stop it
 - Never report a non-event these rules already guarantee (e.g. that nothing was committed)
@@ -35,7 +34,8 @@ Monitor: filter to the lines that mean done or failed, never progress lines. Eve
 Paths in this file and in every guidance file are relative to this file's directory. A guidance file whose trigger a file tool call's path shows reaches you on its own: the first such call in a context is denied with the file's full text, so apply it and retry. `hooks/guidance-triggers.tsv` lists those triggers: prose files, code files, and files under `.agent/`. Read each file below on the triggers no path shows, once per session and again after a compaction drops it:
 - `languages/english.md`: before writing prose that outlives the session outside a `.md` file, such as comments, docstrings, and user-facing strings
 - `languages/common.md`, plus the language's own file: on the code rule in AI Rules
-- `practices/decisions.md`: before putting a decision to the user, and before deciding one yourself while the user is away
+- `practices/decisions.md`: before putting a decision to the user, and before deciding one yourself in unattended mode
+- `practices/debugging.md`: before naming the cause of a bug or failure, or reporting a fix as working
 - `practices/ownership.md`: in a repo with an ownership doc (`doc/maintainer/ownership.md`), before deciding who makes a decision
 - `practices/plans.md`: before writing a plan another agent will execute, in a file or a subagent prompt, and before executing a plan the user wrote
 - `practices/repo-structure.md`: before starting a green-field project, or adding repo-level structure to an existing one (docs tree, `tools/`, `build/`, Makefile, `.gitignore`, `.vscode/`, install steps)

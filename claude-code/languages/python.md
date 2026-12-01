@@ -75,6 +75,10 @@ FOO_DATA = {
 - Parse arguments with `click`.
 - Expose the CLI through `<package>/__main__.py`, registered as a `[project.scripts]` entry point in `pyproject.toml`; invoke it as `uv run foo <command>`, not `uv run python foo/main.py`.
 
+## Logging
+- Log through stdlib `logging`, one `getLogger(__name__)` per module, configured once at the entry point.
+- Pass values as `%s` arguments, never an f-string, so an unemitted level costs no formatting.
+
 ## Packaging & releases
 - Library meant to be imported by other Python projects: publish a wheel/sdist to PyPI.
 - Standalone application/CLI meant to be run directly: ship a binary built with Nuitka, never PyInstaller.

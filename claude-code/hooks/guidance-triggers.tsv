@@ -3,12 +3,12 @@
 # one matches, or -; the guidance files the call puts in context, comma-separated and relative to the
 # Claude home. Patterns are extended regexes, limited to what bash and .NET read alike, matched
 # case-insensitively against the path with `/` as its separator. A row only ever names exact paths and extensions, never a guess at what a file is for,
-# which is why testing.md and failures.md ride along with common.md on every code edit.
+# which is why testing.md, failures.md, and debugging.md ride along with common.md on every code edit.
 #
 # A call triggering several rows gets each file once, in table order.
 
 Write,Edit,NotebookEdit	(\.md$|(^|/)\.agent/outbox/)	(^|/)\.agent/(doc|scripts)/	languages/english.md
-Write,Edit,NotebookEdit	(\.(sh|bash|ps1|psm1|py|c|h|cc|cpp|hpp|rs|ts|tsx|js|jsx|mjs|cjs|go|java|kt|cs|rb|lua|swift|zig|mk)|(^|/)(gnu)?makefile)$	-	languages/common.md,practices/testing.md,practices/failures.md
+Write,Edit,NotebookEdit	(\.(sh|bash|ps1|psm1|py|c|h|cc|cpp|hpp|rs|ts|tsx|js|jsx|mjs|cjs|go|java|kt|cs|rb|lua|swift|zig|mk)|(^|/)(gnu)?makefile)$	-	languages/common.md,practices/testing.md,practices/failures.md,practices/debugging.md
 Write,Edit,NotebookEdit	\.(sh|bash)$	-	languages/bash.md
 Write,Edit,NotebookEdit	\.(c|h)$	-	languages/c.md
 Write,Edit,NotebookEdit	\.py$	-	languages/python.md

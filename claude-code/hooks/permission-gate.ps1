@@ -223,7 +223,7 @@ $ReasonRm = 'Claude Code refuses an rm whose target could expand to the root, an
 $ReasonRmAfterCd = 'Claude Code refuses an rm of dir/* or * in a command that also changes directory, since it cannot tell which directory the glob reaches, and no hook can clear that refusal. Run the rm in a command with no cd, naming the directory from the working directory or by its absolute path, as in rm -f build/out/*.'
 $ReasonRmPowerShell = 'Claude Code may refuse an rm whose target could expand to the root, and no hook can clear that refusal. Call Remove-Item by name and throw first if any variable in its path is empty. ${VAR:?} is Bash syntax, which PowerShell expands to empty.'
 $ReasonSed = 'Claude Code refuses sed on a file under a Claude home (~/.claude*), and no hook can clear that refusal. Read the file with grep, cat or the Read tool instead.'
-$ReasonAskUserQuestion = 'Questions to the user are asked in chat, not through AskUserQuestion. Write them as a questionnaire under the questionnaire rule in output-styles/concise-plus.md, make it the last thing in the reply, and end the turn. In a subagent, or while the user is away, sort each question as practices/decisions.md directs instead.'
+$ReasonAskUserQuestion = 'Questions to the user are asked in chat, not through AskUserQuestion. Write them as a questionnaire under the questionnaire rule in output-styles/concise-plus.md, make it the last thing in the reply, and end the turn. In a subagent, or in unattended mode, sort each question as practices/decisions.md directs instead.'
 
 # The last -X/--method flag wins, as in gh itself. Returns '' when none is given.
 function Find-GhMethod($ghArgs) {

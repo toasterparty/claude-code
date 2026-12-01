@@ -7,54 +7,20 @@ disable-model-invocation: true
 
 # Next
 
-Expect an agenda that has fallen behind the repo, with items a commit already resolved or whose linked document is gone. Clearing those out on the way is part of the job, not a sign that something went wrong.
+## Goal
+Land the agenda work the user picks, unattended, leaving the diff, the agenda, and a report as all the user needs to review it. Clearing out items a commit already resolved is part of the job.
 
-Read `practices/agenda.md` before anything else. The agenda practice defines the item kinds, the tags, the sticky order, and the evidence that resolves an item, and every step below relies on it. Where the project has no agenda, or it holds no items, say so and stop.
+## Constraints
+- Read `practices/agenda.md` first. With no agenda or no items, say so and stop.
+- Item IDs given are the pick. A section yields its open items in order while the session has room. With no argument, ask one questionnaire under `output-styles/concise-plus.md` of about eight options in agenda order, each one session's work: an item, or a couple of closely related ones. The user may name several, worked in the order named. On Opus or above, also offer handing a large related set or a leap-of-faith goal to `/orchestrate`. If picked, invoke it through `Skill` and follow it instead.
+- Then say "going unattended" and follow `Unattended mode` in `practices/decisions.md`. The user: "always execute autonomously, never guided."
+- Reconcile only the items reached, all of them for the menu, under `Reconciling` in `practices/agenda.md`. Full reconciliation is `/tidy`'s. Leave unclear items for `/unblock`. A blocked item's `Research:` sub-bullet is open work: answer it in a doc and link it.
+- Never make a `User Decision` item's decision. Do the part that does not need it, narrow the item, and take another thread.
+- A plan follows `practices/plans.md`. Code to review goes to `/refine` in `autonomous` mode through `Skill`, whose agenda updates you do not repeat. A design needing `/consult` stays blocked.
+- Size the run by model, effort, risk, and context used, and stop at an item boundary, never with two half done. An ID or menu pick ends once done. Slice an oversized item so the tree still works, and narrow it.
 
-The user is on hand only until the pick: with an argument the run starts at once, and with none, the menu step 2 asks is its only question, short of the pre-flight of an `/orchestrate` pick. After the pick, go unattended as `When the user is away` in `practices/decisions.md` describes, saying "going unattended", and follow it for every open question, because the user, on how `/next` runs: "always execute autonomously, never guided."
-
-## 1. Walk the agenda
-Walk sections top to bottom and items top to bottom within each, opening a split-out section's own file when the walk reaches it, and classify each item as `Reconciling` in `practices/agenda.md` describes: resolved, unclear, blocked, or open. Remove each resolved item with `resolve.sh`. Leave an unclear item in place for `/unblock`, and count it in the close. Skip a blocked item, along with the items `blocked by` it, except that a `User Decision` item's `Research:` sub-bullet is open work: answer it in the item's linked doc, or a new one under `.agent/doc/`, and replace the sub-bullet with a link to the findings, leaving the decision to the user.
-
-How far the walk goes depends on the invocation:
-- **No argument** - the whole agenda, because every item is a candidate for the menu step 2 asks
-- **Item IDs** - those items alone, and the open ones are the pick
-- **A section** - that section alone, until the first open item, which is the pick. Each later pick in the same run extends the walk the same way
-
-A full reconciliation belongs to `/tidy`, not here.
-
-## 2. Pick
-With no argument, ask which work this session pursues, in a questionnaire under the questionnaire rule in `output-styles/concise-plus.md`.
-
-Each option is one working session: an open item, or up to a couple of closely related items grouped, such as an item and the one it unblocks, or two that change the same code. List the options in agenda order. Offer enough options for a real choice, rarely more than about eight, since the user can name any other item in their reply. The user picks one, or names several in their own words, to be worked in the order given.
-
-Where the agenda holds a large set of related tasks, or a hard goal that takes a leap of faith, and the session runs on Opus or above, add an option to hand the session to `/orchestrate` with that objective, saying what it would cover. Its items appear in no other option, because an option never includes another. When the user picks it, invoke `/orchestrate` through the `Skill` tool with that objective, and follow it instead of the rest of this skill: its own pre-flight, report, and close take over.
-
-## 3. Carry out a pick
-Once the pick is known, start the report step 5 describes. The walk's removals touch only `.agent/`, which git ignores, so the commit the report records still names the tree the run inherited.
-
-Route each item by what it asks for:
-- **A plan not yet executed** - follow the execution rules in `practices/plans.md`
-- **Code not yet refined** - invoke `/refine` through the `Skill` tool, passing the item's scope and `autonomous` mode, so it asks nothing
-- **A plan or design not yet consulted** - blocked, since `/consult` needs the user and the user is away. Say so in the close
-- **Anything else** - do the work directly
-
-A skill invoked this way in this session updates the agenda for its own work. Do not repeat its updates.
-
-Never make a user's decision on your own lean to unblock an item, even where you would recommend an answer. Work another thread instead: there are usually several, and progress there costs the user nothing to review. Where only part of an item depends on the open decision, carry out the part that does not, and narrow the item to what remains. Where the decision has no item of its own yet, add one tagged `User Decision` and tag the item `blocked by` it.
-
-## 4. Size the run
-Decide how much one session should take on, weighing the model, effort level, the risk of the work, the context already used, and token cost. After each item, take the next pick only where it fits comfortably in what remains. Stop at an item boundary rather than leave two items half done, because the user reviews the whole run as one unstaged diff. A section given with the invocation keeps yielding picks while the session has room. A run on item IDs or a menu answer ends once those are done.
-
-An item too large for one session gets a slice that leaves the tree working. Narrow the item to the work that remains.
-
-## 5. Close
-Update the agenda as the practice directs, for each item resolved, narrowed, or added. That includes the item it calls for once code is feature-complete and not yet refined.
-
-### Report
-Every run writes a report under `practices/reports.md`, with `--skill next`, `mode: autonomous`, and a `--subject` naming the section where the invocation gave one, because the user reviews a run they did not watch after its chat is gone. A run that handed no work to a subagent (Explore does not count), decided nothing without asking, and left nothing untested writes `## Done` alone and archives its report at the close. Deleting it instead would free its sequence letter for the next run, and the reports would no longer list in run order.
-
-A decision made without asking is a choice the work forced that no plan, doc, or answer settled, made in the spirit of the item: never a decision an item tags `User Decision`. Close the run as `Closing a run` in `practices/reports.md` describes. The items it opens are one review item shared by every agent-owned decision, as `practices/agenda.md` describes, one per group of other decisions the user would confirm or veto together, tagged `User Decision`, and one per group of untested work that would be exercised together, tagged `User Task` where only the user can exercise it. The body after the front matter is, with each agent-owned decision marked `(agent-owned)` after its title:
+## Report contract
+Start the report once the pick is known, under `practices/reports.md` with `--skill next`, `--subject <section>` where given, and `mode: autonomous`, and close as its `Closing a run` describes. `Decided without asking` holds what `practices/decisions.md` defines under that name. The body, empty sections left out and agent-owned decisions marked `(agent-owned)`:
 
 ```
 # Next <section, items, or agenda>
@@ -69,5 +35,6 @@ A decision made without asking is a choice the work forced that no plan, doc, or
 - #<id> <what no check exercised, and what would exercise it>
 ```
 
-### Chat
-Close in chat in a couple of lines: what was done and where you deviated, and the agenda in counts as `Chat reports` in `practices/agenda.md` describes. The user often skips it, so anything a later session needs must already be in the diff, the agenda, or the report.
+Open one review item for the agent-owned decisions, a `User Decision` item per group of other decisions confirmed or vetoed together, an item per group of untested work, `User Task` where only the user can exercise it, and any refine item `practices/agenda.md` calls for.
+
+In chat, close in a couple of lines: what was done, any deviation, and the agenda in counts under `Chat reports` in `practices/agenda.md`.
