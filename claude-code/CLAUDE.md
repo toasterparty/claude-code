@@ -27,7 +27,8 @@ Monitor: filter to the lines that mean done or failed, never progress lines. Eve
 - Idempotent setup scripts and interfaces: check-before-act, falling back to `-f`-style force semantics where that is impractical
 - Unattended operation: nothing has interactive confirmation as its only path
 - Self-documenting code
-- Minimal complexity
+- Minimal complexity, counted in the concepts a reader must hold at once: a clean module boundary lowers the count, and a speculative option raises it
+- High cohesion, low coupling: each unit (module, function, script, doc) owns one concern whole and reaches others only through a narrow interface, so a change or a reader's question lands in one place. Prefer the general, modular solution to the one-off, because a fix shaped to the one case in front of you is rewritten at the next case, and agents reach for the one-off more often than my human peers and I do
 - Immutability, a single source of truth, minimal symbol scope, and only what is strictly necessary exposed in UI and config
 
 # Guidance files

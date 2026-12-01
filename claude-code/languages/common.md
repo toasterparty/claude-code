@@ -13,6 +13,12 @@ Before writing a test, read `practices/testing.md`. Before writing teardown or a
 - Every fallible call is checked, and its failure returned, asserted, logged, raised or remembered with what was being attempted. Discard a result only where failure is nominal - a `find` that comes up empty, a `try` variant the caller retries - or in teardown
 - Make invalid states unrepresentable: bools that do not vary independently are one enum, as is a bool return paired with an out-flag or `last_error`
 
+## Structure
+These apply the cohesion and coupling value in `CLAUDE.md` to code, from a function up to a repo's components.
+- Put code that changes together in one module, so a behavior change opens one module. A folder per layer passes only where the layer changes on its own, as a HAL does when the MCU changes. A `utils` or `helpers` file fails, since it groups code by what it is rather than why it changes
+- A module hides its data, dependencies, and helpers behind the narrowest interface its callers need. A caller never reaches past that interface into another module's data layout or private state, so a change inside one never ripples out
+- Write the general unit where the case is one of a family the domain plainly has: take the path, name, or count as a parameter, and put the reusable part behind its own interface rather than inside its first caller, so the next case is a call, not a copy. Defer only generality that adds a concept no case needs yet, such as a plugin hook or a config option
+
 ## Verbs
 One verb per meaning, never a synonym. Casing and separators follow the language; the verb does not change.
 
