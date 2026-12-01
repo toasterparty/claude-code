@@ -1,23 +1,29 @@
 {
   "permissions": {
-    "defaultMode": "acceptEdits",
+    "defaultMode": "dontAsk",
     "allow": [
       "Agent",
       "Bash",
       "Edit",
       "Glob",
       "Grep",
+      "ListAgents",
+      "Monitor",
       "NotebookEdit",
       "PowerShell",
       "Read",
+      "ReadNotifications",
+      "SendMessage",
       "Skill",
       "TaskStop",
       "TodoWrite",
+      "ToolSearch",
       "WebFetch",
       "WebSearch",
       "Write"
     ],
     "deny": [
+      "AskUserQuestion",
       "Bash(sudo *)",
       "Bash(git add:*)",
       "Bash(git stage:*)",
@@ -57,7 +63,18 @@
           {
             "type": "command",
             "command": "{{SESSION_START}}",
-            "timeout": 10
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "{{SESSION_RESERVE}}",
+            "timeout": 30
           }
         ]
       }
@@ -69,7 +86,7 @@
           {
             "type": "command",
             "command": "{{PERMISSION_GATE}}",
-            "timeout": 10
+            "timeout": 30
           }
         ]
       },
@@ -79,7 +96,17 @@
           {
             "type": "command",
             "command": "{{PROSE_GATE}}",
-            "timeout": 10
+            "timeout": 30
+          }
+        ]
+      },
+      {
+        "matcher": "^(?!(Read|Glob|Grep|TodoWrite)$).*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "{{SESSION_RESERVE}}",
+            "timeout": 30
           }
         ]
       }
@@ -97,6 +124,16 @@
             "type": "command",
             "command": "{{CODE_REMINDER}}",
             "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "^(?!(Read|Glob|Grep|Edit|Write|NotebookEdit|TodoWrite)$).*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "{{SESSION_RESERVE_POLL}}",
+            "async": true
           }
         ]
       }

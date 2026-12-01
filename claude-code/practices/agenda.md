@@ -16,7 +16,7 @@ One bullet per item, highest priority first within its section. An item opens wi
 A document with several open points gets one item per point, each linking it, so the user can rank an urgent question above unrelated work. Group points that would be resolved together into one item.
 
 ## Inbox independence
-`inbox/` is the user's, and they may delete anything in it at any time, so no item names, links, or depends on an `inbox/` asset. Triaging one means carrying every action it implies into items that stand alone: the headline and sub-bullets state the work, and where the detail runs longer, a copy or distillation under `doc/` carries it, linked as any doc is. A plan not yet executed is copied whole, since the executing session must read all of it. Once its actions are on the agenda or done, the asset is safe to delete. Never wait on the user to delete it, and never delete it yourself.
+`inbox/` is the user's, and they may delete anything in it at any time, so no item names, links, or depends on an `inbox/` asset. Triaging one, the work `/triage` does, means carrying every action it implies into items that stand alone: the headline and sub-bullets state the work, and where the detail runs longer, a copy or distillation under `.agent/doc/` carries it, linked as any doc is. A plan not yet executed is copied whole, since the executing session must read all of it. Once its actions are on the agenda or done, the asset is safe to delete. Never wait on the user to delete it, and never delete it yourself, except through `/triage` or `/tidy` when the user picks deletion there.
 
 Open work the agenda tracks includes:
 - design not yet created
@@ -32,7 +32,7 @@ Open work the agenda tracks includes:
 - feature-complete code not yet `/refine`d
 - incomplete plans not yet `/consult`ed
 
-Most code should pass through `/refine` at least once after its last substantial change. A session that finishes a feature, a rewrite, or a large fix adds a refine item naming that scope, or widens a refine item already open, since one item per module reads better than a trail of small ones. A small fix gets none.
+Feature-complete code passes through `/refine` at least once, though not after every change. When to refine is a judgment call, weighing the risk of building on unrefined code, what the refine would gain, and how soon queued work will rewrite the code, because a refine of code that changes again soon is paid for twice. Good moments are once work on an area has settled, and before risky work leans on it. A session that finishes a feature, a rewrite, or a large fix adds a refine item naming that scope, or widens a refine item already open, since one item per module reads better than a trail of small ones. Where open items will still reshape that code, such as decisions awaiting `/unblock` and the work they gate, the refine item is `blocked by` them. A small fix gets none.
 
 A session that meets an unknown outside its task records it as an item rather than researching it on the spot, because the detour grows the session past its scope. The item states the question and what its answer would change. Where the answer feeds a user decision, the item is that `User Decision`, with the question as a sub-bullet beginning `Research:`, and its options need not be worked out yet. Research worth doing only on one answer of a pending decision gets its own item, `blocked by` that decision.
 
@@ -55,14 +55,14 @@ A tag records a fact a session confirmed, so the next session does not rediscove
 - `User Decision` - a decision only the user can make. No session makes it on its own lean, even where it would recommend an answer.
 - `blocked by #N` - the item cannot start until item #N resolves, as in `blocked by #12, #13`. An item that waits on a decision is blocked by that decision's own `User Decision` item. A blocker outside the agenda, such as an upstream release, is written in words: `blocked: c-wspp lacks permessage-deflate`.
 - `open @<commit>` - a session checked the item against the repo at that commit, the short hash of `HEAD`, and found it still open, as `Reconciling` describes. Drop it when an edit to the item changes what done means.
-- `Fable`, `Opus`, or `Sonnet` - the cheapest model trusted with the work, ranked Fable above Opus above Sonnet. `Sonnet` fits an item whose linked plan leaves no judgment open: exact files, steps, and verification. An untagged item counts as `Opus`. A session tags only below its own model, because judging whether a model suffices takes a stronger one: Fable may tag `Opus` or `Sonnet`, Opus may tag `Sonnet`, and Sonnet tags nothing. `Fable` goes on an item only where the user proposed it or agreed to it in conversation. A session skips an item tagged above its own model, and `/next` works the items tagged for its own model first.
+- `Fable`, `Opus`, or `Sonnet` - the cheapest model trusted with the work, ranked Fable above Opus above Sonnet. `Sonnet` fits an item whose linked plan leaves no judgment open: exact files, steps, and verification. An untagged item counts as `Opus`. A session tags only below its own model, because judging whether a model suffices takes a stronger one: Fable may tag `Opus` or `Sonnet`, Opus may tag `Sonnet`, and Sonnet tags nothing. `Fable` goes on an item only where the user proposed it or agreed to it in conversation. A session skips an item tagged above its own model, and `/next` ranks the items tagged for its own model first. `practices/ownership.md` makes one exception: a decision in a role the project's ownership doc gives to a model above the session's own carries that model's tag.
 
 A dependency is written on the blocked item only, so the agenda holds each dependency once. Removing an item with `resolve.sh`, under `Updating`, clears its ID from every `blocked by` tag, in split-out section files too.
 
 ## Sections
 Items against the same task, branch, or topic share a `##` section, named for it, so the reader can take or skip the group whole. An item that fits no group stays in a `## General` section rather than loose above the first heading.
 
-Each section heading ends with the date of the last session that added, resolved, or edited one of its items: `## Hook refactor - 2026-11-19`. Bump it on every such touch, and never for a reorder alone. The date tells `/tidy` which sections have gone quiet.
+Each section heading ends with the date of the last session that added, resolved, or edited one of its items: `## Hook refactor - 2026-11-19`. Bump it on every such touch, and never for a reorder alone. The date tells `/consult agenda` which sections have gone quiet.
 
 A section that no longer reads at a glance, roughly more than seven items, moves to its own file: `.agent/doc/agenda/<section>.md`, with the agenda itself moving to `.agent/doc/agenda/index.md` on the first extraction. The section keeps its heading and date in the index, with a link to the file below them but never a copy of an item, because each item lives in one place, and the file holds the full list under the same rules. Fold the file back into the index once it shrinks to a few items.
 
@@ -70,7 +70,7 @@ A section that no longer reads at a glance, roughly more than seven items, moves
 The user's order is sticky, both of sections and of items within one. Insert a new item or section where its priority puts it, but never move an existing one without the user's agreement. Propose the move instead, because the order decides what the next session works on.
 
 ## Review items
-Add a review item only for a change that is controversial, or whose details the user contested or showed interest in. Routine changes get none, since the unstaged diff already lists them. The item resolves on evidence that the user reviewed the change: a commit containing it, or the user settling it in a session. A `/code-review` report is not that evidence.
+Add a review item only for a change that is controversial, or whose details the user contested or showed interest in. Routine changes get none, since the unstaged diff already lists them. The item resolves on evidence that the user reviewed the change: a commit containing it, or the user settling it in a session. A `/code-review` report is not that evidence. Where the project's ownership doc gives the `Review` role to a model, that model's review resolves the item instead, as `practices/ownership.md` describes.
 
 A run that made agent-owned decisions, as `practices/decisions.md` defines them, adds one review item for all of them, linking the report that lists them, as in `` - #31 Review the agent-owned decisions of the controls run (`20261124a-next-controls.md`) ``. It carries no `User Decision` tag, so nothing waits on it, and it resolves like any review item.
 
@@ -79,7 +79,7 @@ An autonomous `/refine` adds one such item for the taste-only proposals it raise
 ## Updating
 - Remove what the session resolved and add what it left open. A session that changed nothing open leaves the agenda alone.
 - Check older items against `inbox/`, `reports/`, and recent git history, as `Reconciling` describes.
-- A finished plan in `inbox/` stays where it is when its item goes, because `inbox/` is the user's: `/tidy` archives it on their answer.
+- A finished plan in `inbox/` stays where it is when its item goes, because `inbox/` is the user's: `/tidy` offers it for deletion, and deletes it through `clear-inbox.sh` on their answer.
 
 Remove an item with the script, never by editing it out:
 
@@ -112,4 +112,4 @@ An answer to a question about which items, and a choice between items, name each
 ## What's next
 Answer "What's next on the agenda?" with the top item of the top section: what resolving it takes and why it ranks first, then a line each for the next two. Stop there. The user agrees or reorders, then asks next turn to implement it or to walk through its decisions. `/next` is the user's way to work the agenda in one run.
 
-Answer "What's on me?" with every `User Task` and `User Decision` item, by section in agenda order, since they stay in their threads rather than in a section of their own.
+Answer "What's on me?" with every `User Task` and `User Decision` item, by section in agenda order, since they stay in their threads rather than in a section of their own. `/unblock` is the user's way to settle what waits on them in one run.

@@ -10,7 +10,7 @@ bash practices/reports/new-report.sh --repo <repo> --skill <skill> [--subject <s
 
 The script claims the next name, `YYYYMMDD<seq>-<skill>[-<subject>].md` such as `20261120a-consult-agenda-ids.md`, writes the front matter fields it can supply, and prints the path. `<seq>` is the day's run sequence across every skill, so the directory lists in run order. Never pick the name by hand, because two sessions would then claim the same sequence letter. Pass `--subject` only where the run has a natural subject, a few lowercase hyphenated words: a `/consult` subject, or the component a scoped `/refine` covers. A run over a diff or the whole agenda has none.
 
-Then `Read` the file and complete it in one `Write`.
+Then `Read` the file and complete it in one `Write`, unless the skill says to fill it as the run goes.
 
 ## Front matter
 ```
@@ -33,7 +33,7 @@ closed: [9]
 The script writes `skill`, `date`, `branch`, `commit` (suffixed `-dirty` when tracked files had uncommitted changes), `subject`, and `config`, the short commit of the deployed Claude configuration, so an outcome can be tied to the rules that produced it. The run adds the rest:
 - `scope` - what the run covered, as paths or a diff spec such as `git diff main`, where the skill has a scope
 - `result` - where `scope` is a list of paths, the output of `bash practices/reports/scope-hash.sh --repo <repo> <path>...` for those paths, taken after the run's last edit. A later run reruns `bash practices/reports/scope-hash.sh --repo <repo> <path>...` on the report's `scope` paths, and output equal to `result` means the scope is unchanged since that run, which `commit` cannot show: it names the tree the run inherited, before the run's own edits. A report with no `result`, or whose `scope` names a path that no longer exists, counts as changed. A diff-spec scope gets no `result`
-- `mode` - the mode or intent the run used, in the skill's own word for it, such as `guided`, `autonomous`, or `orchestrate`, where the skill has modes
+- `mode` - the mode the run used, in the skill's own word for it, such as `guided` or `autonomous`, where the skill has modes
 - `model` - the exact model ID your environment states, never a guess
 - `opened` - agenda IDs of the items the run added
 - `closed` - agenda IDs of the items the run resolved or dropped

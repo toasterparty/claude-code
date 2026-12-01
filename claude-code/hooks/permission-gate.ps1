@@ -94,6 +94,10 @@ $GitScratchOptionPattern = $GitScratchMarker + ' -'
 
 $SudoPattern = $WordStart + 'sudo' + $WordEnd
 
+# The AskUserQuestion dialog shows each question as one paragraph with at most four options and no
+# room for a note, so questions go in a chat questionnaire that ends the turn instead.
+$AskUserQuestionTool = 'AskUserQuestion'
+
 # A foreground poll loop holds the session until its condition turns true, which took 40 minutes once,
 # where run_in_background or Monitor would wake the session when it does. Monitor runs such loops by
 # design, so only the shell tools are checked, and only in the foreground.
@@ -111,12 +115,16 @@ $InlineFileWritePattern = 'writeFile|appendFile|createWriteStream|write_text|wri
 $InPlaceEditPattern = $WordStart + '([Pp][Ee][Rr][Ll]|[Rr][Uu][Bb][Yy])(' + $Blank + '+-\S*)*' + $Blank + '+-[A-Za-z]*i(' + $Blank + '|\.|$)'
 
 # Claude Code's own safety checks outrank this hook's allow and prompt, or refuse where nobody can
-# answer, so the shapes that trip them are denied here with a remedy. Both deny wider than the checks:
-# a needless denial costs one retry, a missed one stalls the session.
+# answer, so the shapes that trip them are denied here with a remedy. Where a check's reach is unclear,
+# the rule denies wider than it: a needless denial costs one retry, a missed one stalls the session.
 # An rm target expands to the root when a variable in it is empty, unless ${VAR:?} aborts first.
 # PowerShell reads ${VAR:?} as a drive-qualified variable that expands to empty, so it guards nothing.
 $GuardedExpansionPattern = '\$\{[A-Za-z_][A-Za-z0-9_]*:\?[^}]*\}'
 $UnguardedRmPattern = $WordStart + 'rm' + $Blank + '[^;&|)\r\n]*[$`]'
+# Once a command changes directory, Claude Code cannot tell which directory a target of a bare * or
+# one ending in /* reaches. A glob with more around it, such as *.png or a/*/b, passes the check.
+$DirectoryChangePattern = $WordStart + '(cd|pushd)([ \t;&|)\r\n]|$)'
+$WholeDirectoryRmPattern = $WordStart + 'rm' + $Blank + '([^;&|)\r\n]*[ \t/])?\*/?([ \t;&|)\r\n]|$)'
 # sed can write through -i or a w command, so a sed reaching a Claude home counts as an edit of it.
 $SedPattern = $WordStart + 'sed' + $WordEnd
 $ClaudeHomePattern = '\.claude'
@@ -211,9 +219,11 @@ $ReasonGh = 'Only read-only gh queries and CI dispatch (gh workflow run, gh run 
 $ReasonBackground = 'Background work belongs in the run_in_background parameter, not in the shell.'
 $ReasonPollLoop = 'A foreground loop that sleeps holds the session until it ends. Wait for one condition with the same loop under run_in_background, which reports when it exits, or watch for repeated events with Monitor.'
 $ReasonInlineWrite = 'An inline interpreter script that writes files skips the hooks on Edit and Write, and may stop for a person to approve it. Edit the file with the Edit or Write tool. Generated output that needs a script goes in a script file, such as under .agent/scripts/, run by its path.'
-$ReasonRm = 'Claude Code asks a person to approve an rm whose target could expand to the root, and no hook can clear that prompt. Write every variable in the target as ${VAR:?}, as in rm -rf ${dir:?}/${name:?}, assigning any $(...) to a variable first.'
-$ReasonRmPowerShell = 'Claude Code may ask a person to approve an rm whose target could expand to the root, and no hook can clear that prompt. Call Remove-Item by name and throw first if any variable in its path is empty. ${VAR:?} is Bash syntax, which PowerShell expands to empty.'
-$ReasonSed = 'Claude Code asks a person to approve sed on a file under a Claude home (~/.claude*), and no hook can clear that prompt. Read the file with grep, cat or the Read tool instead.'
+$ReasonRm = 'Claude Code refuses an rm whose target could expand to the root, and no hook can clear that refusal. Write every variable in the target as ${VAR:?}, as in rm -rf ${dir:?}/${name:?}, assigning any $(...) to a variable first.'
+$ReasonRmAfterCd = 'Claude Code refuses an rm of dir/* or * in a command that also changes directory, since it cannot tell which directory the glob reaches, and no hook can clear that refusal. Run the rm in a command with no cd, naming the directory from the working directory or by its absolute path, as in rm -f build/out/*.'
+$ReasonRmPowerShell = 'Claude Code may refuse an rm whose target could expand to the root, and no hook can clear that refusal. Call Remove-Item by name and throw first if any variable in its path is empty. ${VAR:?} is Bash syntax, which PowerShell expands to empty.'
+$ReasonSed = 'Claude Code refuses sed on a file under a Claude home (~/.claude*), and no hook can clear that refusal. Read the file with grep, cat or the Read tool instead.'
+$ReasonAskUserQuestion = 'Questions to the user are asked in chat, not through AskUserQuestion. Write them as a questionnaire under the questionnaire rule in output-styles/concise-plus.md, make it the last thing in the reply, and end the turn. In a subagent, or while the user is away, sort each question as practices/decisions.md directs instead.'
 
 # The last -X/--method flag wins, as in gh itself. Returns '' when none is given.
 function Find-GhMethod($ghArgs) {
@@ -301,6 +311,10 @@ function Test-WritesInline($command) {
 }
 
 function Get-GateDecision($commandText, $toolName, $inBackground = $false) {
+    if ($toolName -ceq $AskUserQuestionTool) {
+        return @{ decision = 'deny'; reason = $ReasonAskUserQuestion }
+    }
+
     $command = Remove-DataHeredocs $commandText
 
     if (($command -creplace $SshPlainFilePattern, ' ') -match $SshDirPattern) {
@@ -357,6 +371,8 @@ function Get-GateDecision($commandText, $toolName, $inBackground = $false) {
         }
     } elseif (($command -replace $GuardedExpansionPattern, ' ') -match $UnguardedRmPattern) {
         return @{ decision = 'deny'; reason = $ReasonRm }
+    } elseif ($command -match $WholeDirectoryRmPattern -and $command -match $DirectoryChangePattern) {
+        return @{ decision = 'deny'; reason = $ReasonRmAfterCd }
     }
 
     if ($command -match $ClaudeHomePattern -and $command -match $SedPattern) {

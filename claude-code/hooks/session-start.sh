@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
-# SessionStart hook (Linux/MacOS): title the session with its directory name, load the project memory in <repo>/.agent/AGENTS.md, which Claude
-# Code itself loads only once a file under .agent/ is read, and warn the user when the deployed
-# config lags main. Install stamps the deployed commit beside hooks/. The root AGENTS.md loads
-# natively through pluginConfigs in settings.json, so printing it here would load it twice.
+# SessionStart hook (Linux/MacOS): title the session with its directory name, load the project memory
+# in <repo>/.agent/AGENTS.md, which Claude Code itself loads only once a file under .agent/ is read,
+# then the ownership doc in <repo>/doc/maintainer/ownership.md, which practices/ownership.md makes
+# mandatory reading, and warn the user when the deployed config lags main. Install stamps the deployed
+# commit beside hooks/. The root AGENTS.md loads natively through pluginConfigs in settings.json, so
+# printing it here would load it twice.
 #
 # Every change here is mirrored in session-start.ps1, and test/session-start-cases.tsv must pass on both.
 
@@ -11,9 +13,10 @@ DEPLOYED_COMMIT_FILE="$HOOK_DIR/../.deployed-commit"
 LATEST_COMMIT_URL='https://api.github.com/repos/toasterparty/claude-code/commits/main'
 FETCH_TIMEOUT_S=3
 SHORT_SHA_LEN=7
+OWNERSHIP_LABEL='ownership doc: route each decision to the owner of its role, as practices/ownership.md describes'
 
-# A resumed session already holds the memory it loaded at its start.
-MEMORY_SOURCES='^(startup|clear|compact)$'
+# A resumed session already holds the context it loaded at its start.
+CONTEXT_SOURCES='^(startup|clear|compact)$'
 DRIFT_SOURCES='^startup$'
 
 # Claude Code applies a hook's sessionTitle only on these sources.
@@ -28,15 +31,28 @@ calc_session_title() {
     printf '%s' "${cwd##*/}"
 }
 
-# Prints the project memory path for the session's working directory, or nothing.
-find_project_memory() {
-    local cwd="$1" top
-    top="$(git -C "$cwd" rev-parse --show-toplevel 2>/dev/null || printf '%s' "$cwd")"
-    [[ -f $top/.agent/AGENTS.md ]] && printf '%s' "$top/.agent/AGENTS.md"
-    return 0
+resolve_repo_root() {
+    local cwd="$1"
+    git -C "$cwd" rev-parse --show-toplevel 2>/dev/null || printf '%s' "$cwd"
 }
 
-# Prints the drift warning, or nothing when either commit is unknown or they match.
+fetch_file_section() {
+    local path="$1" label="$2"
+    [[ -f $path ]] || return 0
+    printf 'Contents of %s (%s):\n\n%s' "$path" "$label" "$(cat "$path")"
+}
+
+fetch_repo_context() {
+    local root="$1" memory ownership
+    memory="$(fetch_file_section "$root/.agent/AGENTS.md" 'project memory')"
+    ownership="$(fetch_file_section "$root/doc/maintainer/ownership.md" "$OWNERSHIP_LABEL")"
+    if [[ -z $memory || -z $ownership ]]; then
+        printf '%s%s' "$memory" "$ownership"
+        return
+    fi
+    printf '%s\n\n%s' "$memory" "$ownership"
+}
+
 calc_drift_message() {
     local deployed="$1" latest="$2"
     if [[ -z $deployed || -z $latest || $deployed == "$latest" ]]; then
@@ -45,7 +61,6 @@ calc_drift_message() {
     printf 'claude-code config deployed from %s, main is at %s' "${deployed:0:SHORT_SHA_LEN}" "${latest:0:SHORT_SHA_LEN}"
 }
 
-# Prints the commit main points at, or nothing when offline.
 fetch_latest_commit() {
     curl -fsS --max-time "$FETCH_TIMEOUT_S" "$LATEST_COMMIT_URL" 2>/dev/null | jq -r '.sha // empty' 2>/dev/null || true
 }
@@ -53,7 +68,7 @@ fetch_latest_commit() {
 main() {
     command -v jq >/dev/null 2>&1 || { echo "Error: 'jq' not found" >&2; exit 1; }
 
-    local request source cwd memory_path context='' message='' deployed='' title=''
+    local request source cwd context='' message='' deployed='' title=''
     request="$(cat)"
     source="$(printf '%s' "$request" | jq -r '.source // ""')"
     cwd="$(printf '%s' "$request" | jq -r '.cwd // ""')"
@@ -62,11 +77,8 @@ main() {
         title="$(calc_session_title "$cwd" "$(printf '%s' "$request" | jq -r '.session_title // ""')")"
     fi
 
-    if [[ $source =~ $MEMORY_SOURCES && -n $cwd ]]; then
-        memory_path="$(find_project_memory "$cwd")"
-        if [[ -n $memory_path ]]; then
-            context="$(printf 'Contents of %s (project memory):\n\n%s' "$memory_path" "$(cat "$memory_path")")"
-        fi
+    if [[ $source =~ $CONTEXT_SOURCES && -n $cwd ]]; then
+        context="$(fetch_repo_context "$(resolve_repo_root "$cwd")")"
     fi
 
     if [[ $source =~ $DRIFT_SOURCES && -f $DEPLOYED_COMMIT_FILE ]]; then

@@ -1,8 +1,15 @@
-# Status line (Windows): the recommended commit title that practices/commit-title.sh keeps for the
-# session's directory, marked when the working state changed since it was written. Prints nothing
-# outside a git repo, when no title is stored, or when the title is stale on a clean tree, since
-# that title was most likely for work already committed. commit-title.sh runs under the Git Bash on
-# PATH.
+# Status line (Windows): the open items on the agenda of the session's repo, counted by kind, as
+# "N unblocked agent tasks | N blocked agent tasks | N user actions | N user decisions", with the
+# singular noun where N is 1. Prints nothing outside a git repo or when the agenda holds no item.
+#
+# The agenda is .agent/doc/agenda.md, or agenda/*.md once split. An item is a line opening with
+# "- #<digits> " at column 0. Its tags are the inline-code spans that end the line, so a span inside
+# the headline is never a tag. The first rule that matches decides an item's kind: `User Decision`,
+# then `User Task`, then `blocked by ...` or `blocked: ...`, else unblocked.
+#
+# The 5-hour usage figures in the input, present for Pro and Max accounts once the session has had an
+# API response, go to the session reserve's usage cache, which spares session-reserve.ps1 a
+# `claude -p /usage` call.
 #
 # Every change here is mirrored in status-line.sh, and test/status-line-cases.tsv must pass on both.
 param(
@@ -12,39 +19,61 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-$CommitTitle = Join-Path $PSScriptRoot '..\practices\commit-title.sh'
+$ItemPattern = '^- #[0-9]+ '
+$TagRunPattern = '((?: +`[^`]*`)+) *$'
+$ItemKinds = 'unblocked agent task', 'blocked agent task', 'user action', 'user decision'
 
-# Returns the status line for one line of commit-title.sh output and the tree state (clean or
-# dirty), or nothing.
-function Get-StatusLine($check, $tree) {
-    if ($check -match '^fresh (.*)$') { return $Matches[1] }
-    if ($check -match '^stale (.*)$' -and $tree -ne 'clean') { return "(stale) $($Matches[1])" }
+# Returns the status line for the agenda lines given, or nothing when none is an item.
+function Get-StatusLine([string[]]$lines) {
+    $counts = @{}
+    foreach ($line in $lines) {
+        if ($line -cnotmatch $ItemPattern) { continue }
+        $tags = if ($line -cmatch $TagRunPattern) { $Matches[1] } else { '' }
+        $kind = if ($tags.Contains('`User Decision`')) { 'user decision' }
+            elseif ($tags.Contains('`User Task`')) { 'user action' }
+            elseif ($tags.Contains('`blocked by ') -or $tags.Contains('`blocked: ')) { 'blocked agent task' }
+            else { 'unblocked agent task' }
+        $counts[$kind]++
+    }
+    if ($counts.Count -eq 0) { return }
+
+    $parts = foreach ($kind in $ItemKinds) {
+        $count = [int]$counts[$kind]
+        $noun = if ($count -eq 1) { $kind } else { "${kind}s" }
+        "$count $noun"
+    }
+    return $parts -join ' | '
 }
 
-# Returns clean when git sees no staged, unstaged, or untracked change, else dirty.
-function Get-TreeState($dir) {
-    $porcelain = git -C $dir status --porcelain
-    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-    if ($porcelain) { return 'dirty' }
-    return 'clean'
+function Save-StatusUsage($request) {
+    $usedPct = $request.rate_limits.five_hour.used_percentage
+    $resetsAt = $request.rate_limits.five_hour.resets_at
+    if ($usedPct -isnot [ValueType] -or $resetsAt -isnot [ValueType]) { return }
+    # Dot-sourced here, since at script scope its -LibraryOnly would bind over this script's own.
+    . ([System.IO.Path]::Combine($PSScriptRoot, 'session-reserve.ps1')) -LibraryOnly
+    $now = [System.DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+    Save-UsageCache $ReserveStateDir ('{0} {1} {2}' -f $now, [math]::Floor($usedPct), [math]::Floor($resetsAt))
 }
 
 function Invoke-StatusLine {
     $request = [Console]::In.ReadToEnd() | ConvertFrom-Json
-    $workspace = $request.PSObject.Properties['workspace']
-    $dir = if ($workspace -and $workspace.Value.PSObject.Properties['current_dir']) { [string]$workspace.Value.current_dir } else { '' }
+    try { Save-StatusUsage $request } catch {}
+    $dir = [string]$request.workspace.current_dir
     if (-not $dir) { return }
 
     # Windows PowerShell turns redirected native stderr into a terminating error under Stop.
-    $top = $null
-    try { $top = git -C $dir rev-parse --show-toplevel 2>$null } catch {}
-    if (-not $top) { return }
-
-    $check = bash $CommitTitle --repo $dir
-    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-    # Only a stale title reads the tree state, so the common case skips a git call.
-    $tree = if ($check -match '^stale ') { Get-TreeState $dir } else { 'dirty' }
-    $line = Get-StatusLine $check $tree
+    $repo = $null
+    try { $repo = git -C $dir rev-parse --show-toplevel 2>$null } catch {}
+    if (-not $repo) { return }
+    $docDir = [System.IO.Path]::Combine($repo, '.agent', 'doc')
+    $splitDir = [System.IO.Path]::Combine($docDir, 'agenda')
+    $files = @([System.IO.Path]::Combine($docDir, 'agenda.md'))
+    if ([System.IO.Directory]::Exists($splitDir)) { $files += [System.IO.Directory]::GetFiles($splitDir, '*.md') }
+    $agendaLines = foreach ($file in $files) {
+        if (-not [System.IO.File]::Exists($file)) { continue }
+        [System.IO.File]::ReadAllLines($file)
+    }
+    $line = Get-StatusLine $agendaLines
     if ($line) { [Console]::Out.Write($line) }
 }
 

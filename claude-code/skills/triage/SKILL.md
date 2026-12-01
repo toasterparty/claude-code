@@ -1,0 +1,49 @@
+---
+name: triage
+description: Turn a subject, by default the contents of .agent/inbox/, into prioritized agenda items covering all the outstanding work it implies, explicitly or implicitly, through research and questions to the user, without judging any design or solution.
+argument-hint: "[subject]"
+disable-model-invocation: true
+---
+
+# Triage
+
+Triage turns a subject into ranked agenda items that cover all the outstanding work it implies, explicitly or implicitly, so that later sessions can take the work up from the agenda alone. You research and record, and make no design or solution judgment: a fix, design, or choice the subject calls for is work an item hands on, never a conclusion this run reaches. Question the user for what research cannot reach.
+
+Read `practices/agenda.md` and `.agent/doc/index.md` first. The run always updates the agenda and never asks whether to.
+
+## 1. Subject
+The argument is the subject: anything that implies work for this project, such as information reachable only through an MCP tool, a newly opened ticket, new failing tests, an investigation report like a risk analysis, a peer's comment, an area of concern, or a recent code change with functional implications. Without an argument, the subject is the contents of `.agent/inbox/`, each asset or group of related assets triaged in turn.
+
+Start the report, as `practices/reports.md` describes, with `--skill triage`, and a `--subject` slug for a named subject but none for the inbox. The report is how a later run tells what was triaged, which the agenda cannot show, since no item may name an inbox asset.
+
+Skip work that already looks triaged, because triaging it again duplicates items: an earlier triage report (`skill: triage` in `.agent/reports/` or its `_archive/`) lists it, or its work is already on the agenda, in `.agent/doc/agenda-log.md`, or in a doc. A skipped inbox asset is likely stale, so the close offers it for deletion. Where the whole subject looks triaged, go straight to the close. A user who wants it triaged again says so in the invocation.
+
+## 2. Research
+Follow the subject to everything it touches: the code, tests, docs, git history, the agenda, and the outside sources it names, through MCP tools, `gh`, or CI logs. Establish facts, such as whether a test fails and since which commit, what a ticket asks for, which code a comment or concern addresses, or what a change altered for its callers. Then list the work: what the subject asks for, and what it implies without saying, such as the tests, docs, and callers a change touches, the mitigations a risk calls for, and the verification a fix will need.
+
+Research that would take a session of its own, such as profiling or a reproduction on hardware, becomes an item rather than a detour. A choice between fixes or designs stays open for whoever owns it: record the options research found as sub-bullets, with no lean, and give a choice the user owns its own `User Decision` item, as `practices/decisions.md` sorts them.
+
+## 3. Ask
+Once more research would not change the list, ask as a questionnaire, under the questionnaire rule in `output-styles/concise-plus.md`:
+- Each fact the work depends on that research could not reach, such as what a reporter meant, a deadline, or whether a concern applies where the user runs the code
+- The rank of each significant item, against the others and against the agenda's sections. The user: "I rank them at a high level trusting the agent to judge simple or low impact prioritization calls". So place simple or low-impact items yourself, and ask only the ranks that change what gets worked first
+
+Follow up where an answer raises a new question, and stop once nothing left would change the items. Where nobody can answer, as in a headless run, sort each question as `When the user is away` in `practices/decisions.md` directs: a rank is a small change to reverse, so place every item yourself and log the placement of each significant one.
+
+## 4. Close
+Close the run as `Closing a run` in `practices/reports.md` describes. It opens the items covering the work step 2 listed and removes none. Write each as `practices/agenda.md` directs, its inbox independence rule included: no item names an inbox asset, and detail too long for sub-bullets is distilled into a doc under `.agent/doc/` that the item links. Where the work is already an item, extend that item rather than adding a second. Insert each item where the ranking puts it. The body after the front matter is, leaving out an empty section:
+
+```
+# Triage <subject, or inbox>
+
+## Triaged
+- `<asset>` or <subject> - opened #<id>, #<id>; extended #<id>
+- `<asset>` - skipped, already triaged: <where its work lives>
+
+## Decided without asking
+- <placement or other call> - <the alternative given up>
+```
+
+Then report in a couple of lines, giving the agenda in counts as `Chat reports` in `practices/agenda.md` describes, and ask what to do next as a questionnaire, offering only these:
+- **Implement now** - carry out the items this run opened, top first, in this session. Offer it only where one of them is doable now, neither blocked nor waiting on the user
+- **Delete the triaged inbox assets** - naming each, both those triaged and those skipped as already triaged. Offer it only where the subject held inbox assets. Delete only on the user's pick, with `bash practices/agent-dir/clear-inbox.sh --repo <repo> <name>...`, each name relative to the inbox

@@ -88,6 +88,10 @@ GIT_SCRATCH_OPTION_PATTERN="$GIT_SCRATCH_MARKER"' -'
 
 SUDO_PATTERN="$WORD_START"'sudo'"$WORD_END"
 
+# The AskUserQuestion dialog shows each question as one paragraph with at most four options and no
+# room for a note, so questions go in a chat questionnaire that ends the turn instead.
+ASK_USER_QUESTION_TOOL='AskUserQuestion'
+
 # A foreground poll loop holds the session until its condition turns true, which took 40 minutes once,
 # where run_in_background or Monitor would wake the session when it does. Monitor runs such loops by
 # design, so only the shell tools are checked, and only in the foreground.
@@ -104,12 +108,16 @@ INLINE_FILE_WRITE_PATTERN='writeFile|appendFile|createWriteStream|write_text|wri
 IN_PLACE_EDIT_PATTERN="$WORD_START"'([Pp][Ee][Rr][Ll]|[Rr][Uu][Bb][Yy])([[:blank:]]+-[^[:blank:]]*)*[[:blank:]]+-[[:alpha:]]*i([[:blank:]]|\.|$)'
 
 # Claude Code's own safety checks outrank this hook's allow and prompt, or refuse where nobody can
-# answer, so the shapes that trip them are denied here with a remedy. Both deny wider than the checks:
-# a needless denial costs one retry, a missed one stalls the session.
+# answer, so the shapes that trip them are denied here with a remedy. Where a check's reach is unclear,
+# the rule denies wider than it: a needless denial costs one retry, a missed one stalls the session.
 # An rm target expands to the root when a variable in it is empty, unless ${VAR:?} aborts first.
 # PowerShell reads ${VAR:?} as a drive-qualified variable that expands to empty, so it guards nothing.
 GUARDED_EXPANSION_PATTERN='\$\{[A-Za-z_][A-Za-z0-9_]*:\?[^}]*\}'
 UNGUARDED_RM_PATTERN="$WORD_START"'rm[[:blank:]][^;&|)]*[$`]'
+# Once a command changes directory, Claude Code cannot tell which directory a target of a bare * or
+# one ending in /* reaches. A glob with more around it, such as *.png or a/*/b, passes the check.
+DIRECTORY_CHANGE_PATTERN="$WORD_START"'(cd|pushd)([[:blank:];&|)]|$)'
+WHOLE_DIRECTORY_RM_PATTERN="$WORD_START"'rm[[:blank:]]([^;&|)]*[[:blank:]/])?\*/?([[:blank:];&|)]|$)'
 # sed can write through -i or a w command, so a sed reaching a Claude home counts as an edit of it.
 SED_PATTERN="$WORD_START"'sed'"$WORD_END"
 CLAUDE_HOME_PATTERN='\.claude'
@@ -203,9 +211,11 @@ REASON_GH='Only read-only gh queries and CI dispatch (gh workflow run, gh run re
 REASON_BACKGROUND='Background work belongs in the run_in_background parameter, not in the shell.'
 REASON_POLL_LOOP='A foreground loop that sleeps holds the session until it ends. Wait for one condition with the same loop under run_in_background, which reports when it exits, or watch for repeated events with Monitor.'
 REASON_INLINE_WRITE='An inline interpreter script that writes files skips the hooks on Edit and Write, and may stop for a person to approve it. Edit the file with the Edit or Write tool. Generated output that needs a script goes in a script file, such as under .agent/scripts/, run by its path.'
-REASON_RM='Claude Code asks a person to approve an rm whose target could expand to the root, and no hook can clear that prompt. Write every variable in the target as ${VAR:?}, as in rm -rf ${dir:?}/${name:?}, assigning any $(...) to a variable first.'
-REASON_RM_POWERSHELL='Claude Code may ask a person to approve an rm whose target could expand to the root, and no hook can clear that prompt. Call Remove-Item by name and throw first if any variable in its path is empty. ${VAR:?} is Bash syntax, which PowerShell expands to empty.'
-REASON_SED='Claude Code asks a person to approve sed on a file under a Claude home (~/.claude*), and no hook can clear that prompt. Read the file with grep, cat or the Read tool instead.'
+REASON_RM='Claude Code refuses an rm whose target could expand to the root, and no hook can clear that refusal. Write every variable in the target as ${VAR:?}, as in rm -rf ${dir:?}/${name:?}, assigning any $(...) to a variable first.'
+REASON_RM_AFTER_CD='Claude Code refuses an rm of dir/* or * in a command that also changes directory, since it cannot tell which directory the glob reaches, and no hook can clear that refusal. Run the rm in a command with no cd, naming the directory from the working directory or by its absolute path, as in rm -f build/out/*.'
+REASON_RM_POWERSHELL='Claude Code may refuse an rm whose target could expand to the root, and no hook can clear that refusal. Call Remove-Item by name and throw first if any variable in its path is empty. ${VAR:?} is Bash syntax, which PowerShell expands to empty.'
+REASON_SED='Claude Code refuses sed on a file under a Claude home (~/.claude*), and no hook can clear that refusal. Read the file with grep, cat or the Read tool instead.'
+REASON_ASK_USER_QUESTION='Questions to the user are asked in chat, not through AskUserQuestion. Write them as a questionnaire under the questionnaire rule in output-styles/concise-plus.md, make it the last thing in the reply, and end the turn. In a subagent, or while the user is away, sort each question as practices/decisions.md directs instead.'
 
 # Line by line like grep, but in-process, since a fork costs a visible delay under Git Bash.
 matches() {
@@ -361,8 +371,14 @@ writes_inline() {
 # Sets GATE_DECISION and GATE_REASON for the given command text, the name of the tool running it, and
 # whether the call runs in the background.
 gate_decision() {
-    # Each cut only removes text, so a check whose pattern misses the uncut text skips the fork.
     local command_text=$1 tool_name=${2:-} in_background=${3:-false}
+    if [[ $tool_name == "$ASK_USER_QUESTION_TOOL" ]]; then
+        GATE_DECISION=deny
+        GATE_REASON=$REASON_ASK_USER_QUESTION
+        return
+    fi
+
+    # Each cut only removes text, so a check whose pattern misses the uncut text skips the fork.
     local raw_text=$command_text
     if [[ $command_text == *'<<'* ]]; then
         command_text="$(strip_data_heredocs "$command_text")"
@@ -451,6 +467,10 @@ gate_decision() {
     elif unguarded_rm "$command_text"; then
         GATE_DECISION=deny
         GATE_REASON=$REASON_RM
+        return
+    elif matches_ci "$command_text" "$WHOLE_DIRECTORY_RM_PATTERN" && matches_ci "$command_text" "$DIRECTORY_CHANGE_PATTERN"; then
+        GATE_DECISION=deny
+        GATE_REASON=$REASON_RM_AFTER_CD
         return
     fi
 

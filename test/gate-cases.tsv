@@ -475,6 +475,26 @@ deny	/bin/rm -rf $W
 deny	trap 'rm -rf "$tmp_dir"' EXIT
 deny	ls<NL>rm -rf $W
 
+# An rm of dir/* or * in a command that changes directory trips Claude Code's critical-path check, which no hook clears
+allow	rm -f build/agents/d/newplayer/*
+allow	mkdir -p build/out && rm -f build/out/* && cp build/a/*.png build/out/
+allow	cd build && rm -f *.png
+allow	cd build && rm -f p-*.log
+allow	cd build && rm -rf agents/b/snap1/*/target
+allow	cd build && rm -rf out
+allow	cd build && ls out/*
+allow	rm -f out/*; npx cdk deploy
+allow	rm -f out/* && ls /mnt/cdrom
+deny	cd C:/Git/game; grep -n "eval:" build/np.log | head -30; mkdir -p build/np && rm -f build/np/*; cp build/p/*.png build/np/; cd build/np; uv run montage.py m.png 01*.png
+deny	mkdir -p /tmp/probes && cd /tmp/probes && rm -rf *
+deny	cd /tmp/smoke && rm -rf * .[!.]* 2>/dev/null
+deny	cd logs && rm -rf a/*
+deny	cd build && rm -rf out/*/
+deny	cd build<NL>rm -f out/*
+deny	(cd build && rm -f out/*)
+deny	pushd build && rm -f out/*; popd
+deny	for d in a b; do cd $d && rm -f build/*; cd ..; done
+
 # sed reaching a Claude home trips Claude Code's protected-path prompt, which no hook clears
 allow	sed -n '/^## /,$p' .agent/doc/agenda.md
 allow	cat ~/.claude/practices/plans.md
@@ -488,3 +508,6 @@ deny	cat ~/.claude/x<NL>sed -n 1p notes.txt
 deny	sed -n 1p ~/.CLAUDE/x
 deny	SED -n 1p ~/.claude/x
 allow	sed-tool -n 1p ~/.claude/x
+
+# AskUserQuestion is denied by tool name, end to end in the runners, so a command naming it is no call
+allow	grep -rn AskUserQuestion claude-code/

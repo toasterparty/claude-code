@@ -1,7 +1,7 @@
 ---
 name: consult
-description: Interview the user for the decisions, values, judgments, rankings, and undiscoverable facts that should steer a subject. Use at a contestable decision costly to reverse, or when the user takes a bird's-eye view or is reinforcing a plan, concept, or design before implementing it. Never during an unattended plan run.
-argument-hint: "[subject]"
+description: Interview the user for the decisions, values, judgments, rankings, and undiscoverable facts that should steer a subject. Use at a contestable decision costly to reverse, or when the user takes a bird's-eye view or is reinforcing a plan, concept, or design before implementing it. With the subject `agenda`, it audits the agenda for gaps, order, scope creep, and ambiguity. Never during an unattended plan run.
+argument-hint: "[subject|agenda]"
 ---
 
 # Consult
@@ -11,10 +11,11 @@ Sessions narrow: agents silently rule out alternatives. The aim is enough bird's
 Every consult writes a report, under `practices/reports.md`: start it once the subject is resolved, with `--skill consult` and a `--subject` slug for the subject. The report serves later sessions, not the user: never mention it in chat or in a question.
 
 ## 1. Subject
-Subject given with the invocation is used as-is. Invoking the skill yourself, name the subject from the decision at hand. Otherwise resolve it with a `multiSelect` `AskUserQuestion`, naming each option concretely and omitting empty ones, or pick the likeliest subject where the tool is unavailable:
+Subject given with the invocation is used as-is. The subject `agenda` also follows `The agenda as subject` below. Invoking the skill yourself, name the subject from the decision at hand. Otherwise ask which subject, as a questionnaire under the questionnaire rule in `output-styles/concise-plus.md`, naming each candidate concretely and omitting empty ones, or pick the likeliest where nobody can answer:
 - The current session topic, or a related one
 - Recent git activity: uncommitted changes, recent commits, or the branch diff against the default branch
 - The project as a whole
+- The project's agenda
 - A specific plan, requirements set, or design
 
 ## 2. Research
@@ -28,33 +29,22 @@ Read the subject, the standards that govern it, and earlier consult reports on i
 Then cut any value question two reasonable people would not disagree on, any candidate research can answer or whose answer would not change the outcome, and any agent-owned decision as `practices/decisions.md` defines it. Decide those yourself. Check each factual premise a remaining question rests on against the code or data, as `practices/decisions.md` requires.
 
 ## 3. Ask
-Ask in rounds of up to four questions, most consequential first. Let answers spawn follow-ups and retire questions. Stop when nothing left would change the outcome, or when the user says to. An answer through `Other` can redefine the question: follow what it says. To rank, pit the top contenders against each other or invite an ordering through `Other`, since the tool has no ranking input.
+Ask as a questionnaire, under the questionnaire rule in `output-styles/concise-plus.md`, in rounds. Hold a question for a later round where an earlier answer could change or retire it, and ask the rest together, most consequential first. Let answers spawn follow-ups and retire questions. Stop when nothing left would change the outcome, or when the user says to. An answer in the user's own words can redefine the question: follow what it says. To rank, list the contenders and ask for their order.
+
+Record each round's answers as they arrive, not only at the close, because a questionnaire ends the turn and the user may `/clear` before the next round: write every answer into the report's `Decisions` and `Facts`, and each decision into the doc it governs where one exists, unless a calling skill records it, quoting whatever the user typed rather than picked.
 
 Each question:
-- **Probes a value, unless asking a fact** - implementation is secondary. Not "Redis or an in-process cache?" but "Is losing cached state on restart acceptable to avoid running another service?", with the implementations in the option descriptions
-- **Holds one decision** - never bundle unrelated decisions into one `multiSelect` where leaving a box unchecked means "change it", because an unchecked box cannot say whether the user rejected the choice or skipped it
-- **Stays neutral** - mark `(Recommended)`, with the reason, only where one option is strongly advisable
+- **Probes a value, unless asking a fact** - implementation is secondary. Not "Redis or an in-process cache?" but "Is losing cached state on restart acceptable to avoid running another service?", with the implementations in the options
+- **Holds one decision** - never bundle unrelated decisions into one choose-all-that-apply question where an unpicked option means "change it", because an unpicked option cannot say whether the user rejected the choice or passed over it
+- **Stays neutral** - recommend an option, with the reason, only where it is strongly advisable
 - **Shows its history** - revisiting a decision quotes it, from a report or the session, and says why it is back
 
-Where `AskUserQuestion` is unavailable (a headless run, a subagent), close the run as `Closing a run` in `practices/reports.md` describes, opening one item per question, tagged `User Decision`, and writing each question with your lean on it under `Open` in the report body Step 4 gives. Then stop. A subagent returns those items to its parent session instead of adding them, as that section says.
+Where nobody can answer (a headless run, a subagent), close the run as `Closing a run` in `practices/reports.md` describes, opening one item per question, tagged `User Decision`, and writing each question with your lean on it under `Open` in the report body Step 4 gives. Then stop. A subagent returns those items to its parent session instead of adding them, as that section says.
 
 ## 4. Close
-Flag answers that conflict with each other, the standards, or research findings, and ask the user to resolve them.
+Flag answers that conflict with each other, the standards, or research findings, and ask the user to resolve them in another round.
 
-State the conclusions in chat, then ask with a `multiSelect` `AskUserQuestion` for any of the following that apply, carried out in this order. Each option's description says only what choosing it does. The agenda update below happens whatever the user picks, so it is never an option and never an option's description:
-- Capture the conclusions in the project's documentation, naming the file in the option: the doc where the topic lives, and `AGENTS.md` only for what every session needs
-- Implement all conclusions now, without further confirmation. Offer it only where some conclusion asks for work
-- Write the review findings to `.agent/outbox/review-<subject>-<YYYY-MM-DD>.md`. Offer it only where the subject is a change and the interview left findings against it
-
-The review file holds one comment per finding, most consequential first, each paired with the one line range of the change's new side that best demonstrates it. Word each comment as a reviewer posting it on a PR: what the code does, the value it works against, and the change asked for, with no reference to this consult, since the user may paste it into a review as written.
-
-```
-# Review <subject>
-
-1. `path/to/file.py:40-52` - <comment>
-```
-
-Then close the run as `Closing a run` in `practices/reports.md` describes. It opens one item for each question left open, tagged `User Decision`, and one for the conclusions not yet implemented, and removes any item asking for this subject to be consulted. The body after the front matter is:
+Then close the run as `Closing a run` in `practices/reports.md` describes, before the closing question, so the answers are on file even if the user leaves at that question. It opens one item for each question left open, tagged `User Decision`, and one for the conclusions not yet implemented, and removes any item asking for this subject to be consulted. The body after the front matter is:
 
 ```
 # Consult <subject>
@@ -70,5 +60,29 @@ Then close the run as `Closing a run` in `practices/reports.md` describes. It op
 - #<id> <question left unanswered, with your lean if the user never saw it>
 ```
 
+Report in a couple of lines: what the consult settled and left open, and the agenda in counts, as `Chat reports` in `practices/agenda.md` describes. The conclusions live in the report and the docs, not in chat. Then ask as a questionnaire which of the following to carry out, in this order, offering only those that apply. Each option says only what choosing it does. The agenda update happened whatever the user picks, so it is never an option:
+- Capture the conclusions in the project's documentation, naming the file in the option: the doc where the topic lives, and `AGENTS.md` only for what every session needs
+- Implement all conclusions now, without further confirmation, then remove the item opened for them. Offer it only where some conclusion asks for work
+- Write the review findings to `.agent/outbox/review-<subject>-<YYYY-MM-DD>.md`. Offer it only where the subject is a change and the interview left findings against it
+
+The review file holds one comment per finding, most consequential first, each paired with the one line range of the change's new side that best demonstrates it. Word each comment as a reviewer posting it on a PR: what the code does, the value it works against, and the change asked for, with no reference to this consult, since the user may paste it into a review as written.
+
+```
+# Review <subject>
+
+1. `path/to/file.py:40-52` - <comment>
+```
+
+## The agenda as subject
+`/consult agenda` asks whether the agenda captures the project's open work, in an order and at a scope that let sessions working it from the top do what the user wants. Read `practices/agenda.md` first and walk every item, split-out section files included. Start the report with no `--subject`, since `practices/reports.md` gives none to a run over the whole agenda. Research looks for these, and each finding becomes a question under step 3's rules:
+- **Gaps** - work probably needed that no item captures: a report whose `opened` ID is missing from both the agenda and its log, a TODO left in a doc, code with heavy churn since the last refine report whose `scope` covered it (that scope counts as unchanged by the `result` comparison in `practices/reports.md`), and work the code, docs, or recent history imply that nobody wrote down. An inbox asset no triage report lists is `/triage`'s to turn into items: name it at the close and suggest `/triage`
+- **Order** - whether the order is efficient, with blockers above what they block and work that shares code or verification close together, and whether the priorities respect importance
+- **Mismanagement** - scope creep, such as a section that keeps gaining items while none resolve, or work drifting from what the project is for. Other signs include items reworded rather than resolved, and decisions left waiting while work piles up behind them
+- **Ambiguity** - an item ambiguous or poorly scoped enough that an autonomous agent could misread it: a headline open to two readings, no clear point at which it is done, or a link to a doc that no longer carries what the item needs
+- **Stale sections** - a section whose date has fallen well behind the rest. Judge "behind" by the project's own pace, never by the calendar: compare against the other sections' dates and the spacing of recent commits, since a project can sit idle for months and then move daily. A quiet section in an idle project is not stale. One left behind while its neighbors kept moving likely is. Ask whether to keep it or drop it. Keeping it bumps its date
+- **Moves** - items or sections that would serve better elsewhere, each proposed as a question, since the order is the user's
+
+Apply each round's answers before the next round: make the moves the user agrees to, rewrite the items they clarified, add the items they agreed to with IDs from `next-id.sh`, and drop the ones they dropped with `resolve.sh`. The report's `opened` and `closed` list these too.
+
 ## Called by another skill
-Another skill may hand you decisions to put to the user, because its own questions would carry too little context. The caller owns the work the decisions steer, so it implements them, records them, and tracks them on the agenda. Run steps 1 to 3 and the conflict check of step 4 as usual, offering any extra options the caller asks for, such as `Skip for now`. Then skip the rest of step 4: state the conclusions in chat, complete the report with `opened` and `closed` empty, archive it, and return to the caller each decision with the item ID it settles, and each question left unanswered.
+Another skill may hand you decisions to put to the user, because its own questions would carry too little context. The caller owns the work the decisions steer, so it implements them, records them, and tracks them on the agenda. Run steps 1 to 3 and the conflict check of step 4 as usual, offering any extra options the caller asks for. Then skip the rest of step 4: complete the report with `opened` and `closed` empty, archive it, and return to the caller each decision with the item ID it settles, and each question left unanswered.

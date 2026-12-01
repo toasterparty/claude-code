@@ -1,6 +1,6 @@
 ---
 name: tidy
-description: Tidy the current repository's .agent/ directory into the standard inbox/outbox/reports/scripts/doc layout - scaffold the dirs, migrate legacy ones including the old .claude/ layout and CLAUDE.md project memory, archive finished work, drop agenda items already addressed, add agenda items for unaddressed inbox assets, purge regenerable junk, repair the indexes.
+description: Tidy the current repository's .agent/ directory into the standard inbox/outbox/reports/scripts/doc layout - scaffold the dirs, migrate legacy ones including the old .claude/ layout and CLAUDE.md project memory, archive finished work, drop agenda items already addressed and bring the rest to the item format, purge regenerable junk, repair the indexes.
 disable-model-invocation: true
 ---
 
@@ -9,7 +9,7 @@ Bring `<repo>/.agent/` into the layout `practices/agent-dir.md` defines, running
 Survey with one recursive listing carrying sizes and dates, and open a file only when its name, size, and location leave its fate open. Batch moves and deletes into as few shell calls as possible rather than one tool call per file.
 
 ## Scope
-Touch only the five layout dirs and the `git/` scratch dir under `.agent/`, the agenda, the project instruction files, and the legacy locations step 2 names. Never edit a file under `inbox/`.
+Touch only the five layout dirs and the `git/` scratch dir under `.agent/`, the agenda, the project instruction files, and the legacy locations step 2 names. Never edit a file under `inbox/`, and delete one only on the user's pick, as step 4 describes.
 
 ## 1. Create the layout
 Run `bash practices/agent-dir/ensure-layout.sh --repo <repo>`. It creates whichever of `.agent/`, its `.gitignore`, and the five layout dirs (`inbox/`, `outbox/`, `reports/`, `scripts/`, `doc/`) are missing. Never create them with your own `mkdir`: the deny rule that keeps agents out of `inbox/` also blocks any shell command that names `inbox/` as its target, while the script's `mkdir` passes. Keep the dirs even when empty. Subdirectories, `_archive/` and `scripts/data/` included, appear only on first use.
@@ -20,21 +20,21 @@ Where the survey finds a legacy location, read `migrate.md` beside this file and
 ## 3. Resolve ambiguity
 A file is archived once its work is finished. Ambiguous means neither the file, the repo, nor git history settles that: a plan with unchecked boxes, a report on an unmerged branch, a script whose target still exists.
 
-Collect these during the survey, agenda items of unproven status and inbox assets of unclear status (step 4a) among them, and ask them in one AskUserQuestion batch before the first destructive move, one question per file or related group, each option stating the action it triggers. Whatever the user leaves unresolved stays where it is. Never archive or delete on a guess.
+Collect these during the survey, agenda items of unproven status (step 4a) among them, and ask them in one questionnaire, under the questionnaire rule in `output-styles/concise-plus.md`, before the first destructive move: one question per file or related group, each option stating the action it triggers. Whatever the user leaves unresolved stays where it is. Where nobody can answer, as in a headless run, ask nothing and leave everything ambiguous in place. Never archive or delete on a guess.
+
+A finished asset in `inbox/` is never archived, because `inbox/` is the user's. Offer the finished ones for deletion in the same questionnaire instead, as one choose-all-that-apply question naming each asset or related group. Finished means its actions are on the agenda or done, as `Inbox independence` in `practices/agenda.md` describes. An asset whose work no item carries is not finished: it is `/triage`'s, as step 4a says. With nobody to answer, every inbox asset stays.
 
 ## 4. Purge and archive
 Delete regenerable artifacts outright: caches, `__pycache__`, virtualenvs, build outputs, logs, re-downloadable binaries, and every clone under `git/` except the persistent ones `practices/scratch-clones.md` describes. `scripts/data/` collects them fastest.
 
-Everything else keeps its bytes. Never delete non-regenerable data (captured baselines, recorded measurements, one-off datasets), whatever its size. Files tied to a resolved issue move into an `_archive/` inside their current directory. A report in `reports/` whose `opened` IDs all appear in the agenda log moves to `reports/_archive/`.
+Everything else keeps its bytes. Never delete non-regenerable data (captured baselines, recorded measurements, one-off datasets), whatever its size. Files tied to a resolved issue move into an `_archive/` inside their current directory, except in `inbox/`, whose deny rule blocks the move: delete each inbox asset the user picked in step 3 with `bash practices/agent-dir/clear-inbox.sh --repo <repo> <name>...`, each name relative to the inbox, and leave the rest. A report in `reports/` whose `opened` IDs all appear in the agenda log moves to `reports/_archive/`.
 
 ## 4a. Reconcile the agenda
-Read `practices/agenda.md` first. Then check the agenda both ways against `inbox/`, `outbox/`, `reports/`, `doc/`, the repo, and git history: reconcile every item as its `Reconciling` section describes, and add items for the assets below. An unclear item goes to step 3, and is removed on the user's confirmation.
+Read `practices/agenda.md` first. Then reconcile every item against `inbox/`, `outbox/`, `reports/`, `doc/`, the repo, and git history, as its `Reconciling` section describes. An unclear item goes to step 3, and is removed on the user's confirmation.
 
 Bring every item to the agenda's item format. Give each item without an ID a new one, taking them all from one `next-id.sh --count <n>` call. Turn a dependency or user task stated in prose into its tag, such as "after the redesign" into `blocked by` the redesign's ID, or "have the user confirm in game" into `User Task`. Cut an item that runs past one line to a headline, moving its context into sub-bullets, or into the linked doc where it is longer than a few short lines.
 
-Add an item for each asset that shows open work and has none: an `inbox/` plan or design doc nobody executed, raw data nobody analyzed, a report with an `opened` ID missing from both the agenda and its log, a TODO left in a doc, a module with heavy churn since the last refine report whose `scope` covered it. That report's scope counts as unchanged by the `result` comparison in `practices/reports.md`. An item never links the asset it came from, per the agenda's inbox independence rule. Skip an asset that is archived or reference material, one whose open work the agenda or a doc already carries, and one the evidence shows was executed or absorbed. Where it is unclear whether an asset still wants action, ask in step 3. Insert each new item by its priority, per the agenda rules, and move no existing item.
-
-Challenge a section whose date has fallen well behind the rest. Judge "behind" by the project's own pace, never by the calendar: compare against the other sections' dates and the spacing of recent commits, since a project can sit idle for months and then move daily. A quiet section in an idle project is not stale. One left behind while its neighbors kept moving likely is. Ask in step 3 whether to keep it or drop it, and act only on the answer. Keeping it bumps its date.
+This pass stays mechanical: it adds no items and judges no section. Turning inbox assets into items is `/triage`'s work, and finding other gaps, stale sections, and a better order is `/consult agenda`'s. Where `inbox/` holds an asset no triage report lists, suggest `/triage` in the report.
 
 Group loose items into sections, extract an oversized section, and fold back a shrunken one, as the agenda rules describe. Grouping keeps each item's relative order and dates the new section today.
 
@@ -58,4 +58,4 @@ Files already committed stay tracked until the user untracks them. Never touch t
 Update project memory to match the tidied directory and cut its bloat: stale paths, rules the user CLAUDE.md already carries, prose that restates itself.
 
 ## Report
-List the moves, deletions, and generalized files. Report the agenda items dropped and added as `Chat reports` in `practices/agenda.md` describes. Name each step 5 script and the procedure it replaces, give transcripts skimmed against transcripts skipped, and flag anything left in place because its fate was unclear.
+Report in a couple of lines. Give the files moved, deleted, and generalized in counts, and the agenda in counts as `Chat reports` in `practices/agenda.md` describes. Name each new step 5 script, leaving when to use it to `scripts/index.md`, and each file left in place because its fate was unclear. Suggest `/triage` where step 4a found an untriaged inbox asset.

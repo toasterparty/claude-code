@@ -1,0 +1,354 @@
+# Session reserve hook (Windows): keeps the last 10% of the account's 5-hour usage window free for the
+# user's own tasks. Once the window is 90% used, every session and subagent is told once to save its
+# progress, start a timer for the reset, and end its turn. It is a notice only and never blocks a call.
+# A prompt the user types into a paused session lifts the pause until the window resets, since by taking
+# part the user consents. /hibernate (skills/hibernate/) pauses or resumes a session by hand.
+#
+# Two registrations in settings.json run this script, told apart by hook_event_name:
+#   UserPromptSubmit  a typed prompt lifts its session's pause
+#   PreToolUse        tells the calling agent, once per pause, that its session is paused
+# The async PostToolUse registration runs session-reserve-poll.ps1, which refreshes the usage cache.
+#
+# State lives in <claude home>\session-reserve\, times in epoch seconds:
+#   usage                          "<fetched_at> <used_pct> <resets_at>", or "<fetched_at> none" for an
+#                                  account without a 5-hour limit, from the status line or the refresh
+#   polled_at, poll.lock           when the refresh last ran claude, and the lock held while it runs
+#   sessions\<id>\hibernate        "<until>" or "prompt", from /hibernate
+#   sessions\<id>\exempt           "<until>": no reserve pause before then
+#   sessions\<id>\<agent>.notice   the pause <agent>, "main" or an agent_id, was last told of
+#
+# Every change here is mirrored in session-reserve.sh, and test/session-reserve-cases.tsv must pass on both.
+param(
+    # Load the policy without reading stdin, which is how the tests, the status line, and the poll use it.
+    [switch]$LibraryOnly
+)
+
+$ErrorActionPreference = 'Stop'
+
+$ReserveStateDir = [System.IO.Path]::Combine([System.IO.Path]::GetDirectoryName($PSScriptRoot), 'session-reserve')
+
+$ThresholdPct = 90
+$CacheFreshS = 300
+$PollIntervalS = 300
+$NoLimitRecheckS = 3600
+$PollTimeoutS = 60
+$LockStaleS = 120
+$WakeMarginS = 60
+# A reset parsed from a month and day that lands further back than this belongs to the next year.
+$NextYearAfterS = 86400
+
+$IdPattern = '^[A-Za-z0-9_-]+$'
+$EpochPattern = '^[0-9]+$'
+$TaskNotificationPattern = '^\s*<task-notification>'
+$HibernateCommandPattern = '^\s*/hibernate(\s|$)'
+$UsageReportPattern = '^Current session: ([0-9]+)% used.* resets ([A-Z][a-z]{2}) ([0-9]{1,2}), ([0-9]{1,2})(:([0-9]{2}))?(am|pm)'
+
+$ReserveReason = "Session reserve: this account has used {0}% of its 5-hour usage window, so the rest stays free for the user's own tasks until the window resets in {1} minutes."
+$HibernateTimedReason = 'Hibernate: the user paused this session, its subagents included, for {0} more minutes.'
+$HibernatePromptReason = 'Hibernate: the user paused this session, its subagents included, until their next prompt.'
+$WrapUpTimed = 'Wrap up now: save your progress where a later turn will find it, start the timer sleep $(( {0} - $(date +%s) )) with the Bash tool''s run_in_background parameter, never as a foreground sleep, and end your turn. The timer''s completion resumes you.'
+$WrapUpUntimed = 'Wrap up now: save your progress where a later turn will find it, and end your turn.'
+$SubagentNote = "A subagent sets no timer: it ends its turn with a result saying it paused, so its parent can resume it. A subagent's report does not end the pause, but a prompt from the user does."
+$ConsentContext = "Session reserve: the user's prompt resumed this session and its subagents. If a pause timer is running, stop it."
+
+# Returns a file's first line without its line end, or '' when the file is absent.
+function Get-FileLine([string]$path) {
+    if (-not [System.IO.File]::Exists($path)) { return '' }
+    # The file may go between the check and the open, as when a consent clears it.
+    try {
+        $reader = [System.IO.StreamReader]::new($path)
+    }
+    catch [System.IO.IOException] {
+        return ''
+    }
+    try { $line = $reader.ReadLine() } finally { $reader.Dispose() }
+    if ($null -eq $line) { return '' }
+    return $line
+}
+
+# Splits a usage cache line the way the .sh twin's read does, the last field taking the rest.
+function Split-UsageLine([string]$usage) {
+    $parts = @($usage.Trim() -split '\s+', 3) + @('', '', '')
+    return @{ FetchedAt = $parts[0]; Pct = $parts[1]; ResetsAt = $parts[2] }
+}
+
+# Returns the pause a session is in at now: "hibernate <until>" or "hibernate prompt" while /hibernate
+# holds it, "reserve" while the usage window is at or past the threshold and no exemption holds, or ''.
+# A reading at or past the threshold holds however old it is, since usage only grows within a window.
+# hibernate, exempt, and usage are the contents of those state files, '' where absent.
+function Get-Pause([long]$now, [string]$hibernate, [string]$exempt, [string]$usage) {
+    if ($hibernate -ceq 'prompt' -or ($hibernate -cmatch $EpochPattern -and $now -lt [long]$hibernate)) {
+        return "hibernate $hibernate"
+    }
+    if ($exempt -cmatch $EpochPattern -and $now -lt [long]$exempt) { return '' }
+    $fields = Split-UsageLine $usage
+    if ($fields.Pct -cmatch $EpochPattern -and $fields.ResetsAt -cmatch $EpochPattern -and
+        [long]$fields.Pct -ge $ThresholdPct -and $now -lt [long]$fields.ResetsAt) {
+        return 'reserve'
+    }
+    return ''
+}
+
+# Returns the epoch the open usage window resets at, or '' when the cache shows no open window.
+function Get-WindowEnd([long]$now, [string]$usage) {
+    $fields = Split-UsageLine $usage
+    if ($fields.Pct -cmatch $EpochPattern -and $fields.ResetsAt -cmatch $EpochPattern -and $now -lt [long]$fields.ResetsAt) {
+        return $fields.ResetsAt
+    }
+    return ''
+}
+
+# Returns resume when a prompt lifts its session's pause, else skip. Only a person typing consents: a
+# headless run's prompt comes from whatever launched it, a <task-notification> from a finished
+# background task, and a /hibernate command sets the pause itself.
+function Get-ConsentDecision([string]$pause, [bool]$isHeadless, [string]$prompt) {
+    if (-not $pause -or $isHeadless -or $prompt -cmatch $TaskNotificationPattern -or $prompt -cmatch $HibernateCommandPattern) {
+        return 'skip'
+    }
+    return 'resume'
+}
+
+function Get-MinutesUntil([long]$now, [long]$until) {
+    return [long][math]::Floor(($until - $now + 59) / 60)
+}
+
+# Returns the notice for a pause from Get-Pause. usage is the cache line behind a reserve pause.
+function Get-Notice([string]$pause, [long]$now, [string]$usage) {
+    $lines = if ($pause -ceq 'reserve') {
+        $fields = Split-UsageLine $usage
+        $ReserveReason -f $fields.Pct, (Get-MinutesUntil $now $fields.ResetsAt)
+        $WrapUpTimed -f ([long]$fields.ResetsAt + $WakeMarginS)
+    }
+    elseif ($pause -ceq 'hibernate prompt') {
+        $HibernatePromptReason
+        $WrapUpUntimed
+    }
+    else {
+        $until = [long]$pause.Substring('hibernate '.Length)
+        $HibernateTimedReason -f (Get-MinutesUntil $now $until)
+        $WrapUpTimed -f ($until + $WakeMarginS)
+    }
+    return (@($lines) + $SubagentNote) -join "`n"
+}
+
+# Lifts a session's pause and, given an epoch, exempts it from the reserve until then. Every agent of the
+# session is told of its next pause afresh.
+function Save-Resumed([string]$sessionDir, [string]$exemptUntil) {
+    if ([System.IO.Directory]::Exists($sessionDir)) {
+        [System.IO.File]::Delete([System.IO.Path]::Combine($sessionDir, 'hibernate'))
+        foreach ($marker in [System.IO.Directory]::GetFiles($sessionDir, '*.notice')) {
+            [System.IO.File]::Delete($marker)
+        }
+    }
+    if (-not $exemptUntil) { return }
+    [void][System.IO.Directory]::CreateDirectory($sessionDir)
+    [System.IO.File]::WriteAllText([System.IO.Path]::Combine($sessionDir, 'exempt'), "$exemptUntil`n")
+}
+
+# Writes a one-line file only where none exists, and returns whether it did, so of concurrent callers
+# exactly one writes it.
+function Save-NewFile([string]$path, [string]$line) {
+    try {
+        $stream = [System.IO.File]::Open($path, [System.IO.FileMode]::CreateNew)
+    }
+    catch [System.IO.IOException] {
+        return $false
+    }
+    try {
+        $bytes = [System.Text.Encoding]::ASCII.GetBytes("$line`n")
+        $stream.Write($bytes, 0, $bytes.Length)
+    }
+    finally {
+        $stream.Dispose()
+    }
+    return $true
+}
+
+# Replaces the usage cache in one rename, so a reader never sees half a line.
+function Save-UsageCache([string]$stateDir, [string]$line) {
+    [void][System.IO.Directory]::CreateDirectory($stateDir)
+    $path = [System.IO.Path]::Combine($stateDir, 'usage')
+    $temp = "$path.$PID"
+    [System.IO.File]::WriteAllText($temp, "$line`n")
+    Move-Item -LiteralPath $temp -Destination $path -Force
+}
+
+# Returns the epoch of a "MMM d yyyy h:mm tt" time in a time zone, or '' when the text does not parse.
+function ConvertTo-ZoneEpoch([string]$text, [System.TimeZoneInfo]$zone) {
+    $parsed = [datetime]::MinValue
+    $culture = [System.Globalization.CultureInfo]::InvariantCulture
+    if (-not [datetime]::TryParseExact($text, 'MMM d yyyy h:mm tt', $culture, [System.Globalization.DateTimeStyles]::None, [ref]$parsed)) {
+        return ''
+    }
+    return [System.DateTimeOffset]::new($parsed, $zone.GetUtcOffset($parsed)).ToUnixTimeSeconds()
+}
+
+# Returns "<used_pct> <resets_at>" from the Current session line of a /usage report, "none" when the
+# report has no such line, as for an account without a 5-hour limit, or '' when the line does not parse.
+# The report gives a month and day in the machine's time zone, which takes the year of now. The tests
+# pass a zone, since they cannot set this process's own.
+function Get-UsageFromReport([string]$report, [long]$now, [System.TimeZoneInfo]$zone = [System.TimeZoneInfo]::Local) {
+    $line = $report -split "`r?`n" | Where-Object { $_.StartsWith('Current session:', [System.StringComparison]::Ordinal) } | Select-Object -First 1
+    if (-not $line) { return 'none' }
+    if ($line -cnotmatch $UsageReportPattern) { return '' }
+    $pct = $Matches[1]
+    $date = '{0} {1}' -f $Matches[2], $Matches[3]
+    $minute = if ($Matches[6]) { $Matches[6] } else { '00' }
+    $clock = '{0}:{1} {2}' -f $Matches[4], $minute, $Matches[7]
+    $year = [System.TimeZoneInfo]::ConvertTime([System.DateTimeOffset]::FromUnixTimeSeconds($now), $zone).Year
+    $resetsAt = ConvertTo-ZoneEpoch "$date $year $clock" $zone
+    if ($resetsAt -eq '') { return '' }
+    if ($resetsAt -lt $now - $NextYearAfterS) {
+        $resetsAt = ConvertTo-ZoneEpoch "$date $($year + 1) $clock" $zone
+        if ($resetsAt -eq '') { return '' }
+    }
+    return "$pct $resetsAt"
+}
+
+# True when the refresh should run claude. A reading at or past the threshold needs no refresh before
+# its reset, since usage only grows.
+function Test-PollDue([long]$now, [string]$usage, [string]$polledAt) {
+    if ($polledAt -cmatch $EpochPattern -and $now - [long]$polledAt -lt $PollIntervalS) { return $false }
+    $fields = Split-UsageLine $usage
+    if ($fields.FetchedAt -cnotmatch $EpochPattern) { return $true }
+    if ($fields.Pct -ceq 'none') { return $now - [long]$fields.FetchedAt -ge $NoLimitRecheckS }
+    if (Get-Pause $now '' '' $usage) { return $false }
+    return $now - [long]$fields.FetchedAt -ge $CacheFreshS
+}
+
+# Takes the poll lock, a file created only where absent, holding the epoch it was taken at. A lock older
+# than $LockStaleS, or unreadable, was left by a poll that was killed, since a poll ends within
+# $PollTimeoutS, and is taken over.
+function Enter-PollLock([string]$lock, [long]$now) {
+    if ([System.IO.File]::Exists($lock)) {
+        $takenAt = Get-FileLine $lock
+        if ($takenAt -cnotmatch $EpochPattern -or $now - [long]$takenAt -ge $LockStaleS) {
+            [System.IO.File]::Delete($lock)
+        }
+    }
+    return Save-NewFile $lock "$now"
+}
+
+function Exit-PollLock([string]$lock) {
+    [System.IO.File]::Delete($lock)
+}
+
+# Returns what `claude -p /usage` reports for this Claude home, or $null when claude is missing or runs
+# past $PollTimeoutS. The child runs no hooks, so it cannot recurse into this one. It drops the calling
+# session's CLAUDE* variables, which tie a process to that session, except CLAUDE_CONFIG_DIR, which
+# names this home whenever the session was started with it. Setting it for the default home instead
+# would move .claude.json from ~ into ~\.claude, where it is not.
+function Get-UsageReport {
+    $claude = Get-Command claude -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    if (-not $claude) { return $null }
+    $start = [System.Diagnostics.ProcessStartInfo]::new($claude.Source)
+    $start.Arguments = '--model haiku --settings "{\"disableAllHooks\":true}" -p /usage'
+    $start.UseShellExecute = $false
+    $start.CreateNoWindow = $true
+    $start.RedirectStandardInput = $true
+    $start.RedirectStandardOutput = $true
+    $start.RedirectStandardError = $true
+    $start.StandardOutputEncoding = [System.Text.Encoding]::UTF8
+    foreach ($name in @($start.Environment.Keys)) {
+        if ($name -like 'CLAUDE*' -and $name -ne 'CLAUDE_CONFIG_DIR') { [void]$start.Environment.Remove($name) }
+    }
+    try {
+        $process = [System.Diagnostics.Process]::Start($start)
+    }
+    catch {
+        return $null
+    }
+    $process.StandardInput.Close()
+    $stdout = $process.StandardOutput.ReadToEndAsync()
+    $stderr = $process.StandardError.ReadToEndAsync()
+    if (-not $process.WaitForExit($PollTimeoutS * 1000)) {
+        try { $process.Kill() } catch {}
+        return $null
+    }
+    return $stdout.Result + $stderr.Result
+}
+
+# Runs claude for a /usage report and caches what it shows, when a poll is due and no other process
+# holds the poll lock. A run that times out, fails to start, or prints a Current session line this
+# cannot parse leaves the cache as it was, and the next try waits $PollIntervalS.
+function Update-UsageCache([string]$stateDir, [long]$now) {
+    $usagePath = [System.IO.Path]::Combine($stateDir, 'usage')
+    $polledPath = [System.IO.Path]::Combine($stateDir, 'polled_at')
+    $lock = [System.IO.Path]::Combine($stateDir, 'poll.lock')
+    if (-not (Test-PollDue $now (Get-FileLine $usagePath) (Get-FileLine $polledPath))) { return }
+    [void][System.IO.Directory]::CreateDirectory($stateDir)
+    if (-not (Enter-PollLock $lock $now)) { return }
+    try {
+        # Another process may have polled between the check above and taking the lock.
+        if (-not (Test-PollDue $now (Get-FileLine $usagePath) (Get-FileLine $polledPath))) { return }
+        [System.IO.File]::WriteAllText($polledPath, "$now`n")
+        $report = Get-UsageReport
+        if ($null -eq $report) { return }
+        $usage = Get-UsageFromReport $report $now
+        if ($usage) { Save-UsageCache $stateDir "$now $usage" }
+    }
+    finally {
+        Exit-PollLock $lock
+    }
+}
+
+function Send-Context([string]$eventName, [string]$context) {
+    $payload = @{
+        hookSpecificOutput = @{
+            hookEventName     = $eventName
+            additionalContext = $context
+        }
+    }
+    [Console]::Out.Write((ConvertTo-Json $payload -Depth 5 -Compress))
+}
+
+function Invoke-SessionReserve {
+    $request = [Console]::In.ReadToEnd() | ConvertFrom-Json
+    $eventName = [string]$request.hook_event_name
+    $now = [System.DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+
+    $sessionId = [string]$request.session_id
+    $agentId = [string]$request.agent_id
+    if ($sessionId -cnotmatch $IdPattern) { return }
+    if ($agentId -and $agentId -cnotmatch $IdPattern) { return }
+
+    $sessionDir = [System.IO.Path]::Combine($ReserveStateDir, 'sessions', $sessionId)
+    $usage = Get-FileLine ([System.IO.Path]::Combine($ReserveStateDir, 'usage'))
+    $pause = Get-Pause $now (Get-FileLine ([System.IO.Path]::Combine($sessionDir, 'hibernate'))) (Get-FileLine ([System.IO.Path]::Combine($sessionDir, 'exempt'))) $usage
+
+    if ($eventName -ceq 'UserPromptSubmit') {
+        $prompt = ([string]$request.prompt -split "`n", 2)[0]
+        $isHeadless = ([string]$env:CLAUDE_CODE_ENTRYPOINT) -clike 'sdk*'
+        if ((Get-ConsentDecision $pause $isHeadless $prompt) -cne 'resume') { return }
+        Save-Resumed $sessionDir (Get-WindowEnd $now $usage)
+        Send-Context 'UserPromptSubmit' $ConsentContext
+        return
+    }
+    if ($eventName -cne 'PreToolUse') { return }
+
+    # A marker that outlived its pause is cleared, so the agent hears of the next pause.
+    $agent = if ($agentId) { $agentId } else { 'main' }
+    $marker = [System.IO.Path]::Combine($sessionDir, "$agent.notice")
+    if (-not $pause) {
+        if ([System.IO.File]::Exists($marker)) { [System.IO.File]::Delete($marker) }
+        return
+    }
+    if ([System.IO.File]::Exists($marker)) {
+        $told = Get-FileLine $marker
+        # A marker that reads empty, or that this call cannot write, is being written by another call,
+        # which tells the agent.
+        if (-not $told -or $told -ceq $pause) { return }
+        try { [System.IO.File]::WriteAllText($marker, "$pause`n") }
+        catch [System.IO.IOException] { return }
+    }
+    else {
+        # A batch of read-only calls runs at once, and only the call that writes the marker tells the agent.
+        [void][System.IO.Directory]::CreateDirectory($sessionDir)
+        if (-not (Save-NewFile $marker $pause)) { return }
+    }
+    Send-Context 'PreToolUse' (Get-Notice $pause $now $usage)
+}
+
+if (-not $LibraryOnly) {
+    Invoke-SessionReserve
+}

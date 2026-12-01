@@ -1,38 +1,38 @@
 ---
 name: refine
-description: Refine a slice of this project behind a strengthened test baseline, weighing simplicity against readability, maintainability, safety, and scale, and raising every bug and behavior change for review. Best on feature-complete code before review.
+description: Refine a slice of this project behind a strengthened test baseline, weighing simplicity against readability, maintainability, safety, and scale, fixing clear bugs, and raising every other behavior change for review. Best on feature-complete code before review.
 ---
 
 # Refine
 
 Target the best implementation of the behavior already there, weighing simplicity, readability, maintainability, scalability, safety, and security against each other. Simplicity is the usual lever, not the goal: some refinements earn their extra lines, and a line that costs the reader a second pass is not simpler.
 
-Observable behavior is whatever anything outside the code can see: a public API's results, CLI output and exit codes, file and wire formats, persisted data, error text, side effects, and ordering or timing a caller could notice. Every change made without asking preserves it, however wrong it looks; Step 5 names the one exception.
+Observable behavior is whatever anything outside the code can see: a public API's results, CLI output and exit codes, file and wire formats, persisted data, error text, side effects, and ordering or timing a caller could notice. Every change made without asking preserves it, however wrong it looks. Step 5 names the two exceptions: a **Harden** move, and a bug with one clear fix.
 
 Every pass writes a report, under `practices/reports.md`: read that file before the first edit, and start the report once scope and mode are resolved, with `--skill refine` and a `--subject` naming the component where the scope is one.
+
+Ask every question this skill puts to the user as a questionnaire, under the questionnaire rule in `output-styles/concise-plus.md`.
 
 ## 1. Scope and mode
 
 Scope is what this pass may touch. File and directory scope is absolute. Diff scope is loose: the diff plus the neighboring code and files it relates to. Diff a commit against the working tree (`git diff <commit>`), never against `HEAD`, so uncommitted work counts. Steer away from code a recent refine report covered, unless it has changed since that report: grep the `scope` and `result` fields of the refine reports in `.agent/reports/` and its archive, and read no further. Whether it changed is the `result` comparison in `practices/reports.md`.
 
-Scope given with the invocation is used as-is. Otherwise resolve it with `AskUserQuestion` from these options, omitting empty ones and merging staged and unstaged into one uncommitted option when more than four remain:
+Scope given with the invocation is used as-is. Otherwise ask for it, offering these options and omitting empty ones:
 - A component, feature, or set of files of your choosing, topical to recent work. Name it in the option
 - The staged diff
 - The unstaged diff
 - This branch against the base branch: the branch `git symbolic-ref --short refs/remotes/origin/HEAD` names, or `main` where that fails
 - The previous commit, unless `HEAD~1` is the merge base with the base branch, which makes it the branch diff
 
-Mark exactly one option `(Recommended)`: the scope most worth refining now, judged by how much unrefined code it holds and how recently it changed. List it first, then the rest in the order above. Unlike the other questions in this skill, scope always gets a recommendation, because some scope has to be picked and you have already surveyed the candidates.
+Mark exactly one option `(Recommended)`: the scope most worth refining now, judged by how much unrefined code it holds and how recently it changed, passing over code that work still open on the agenda will soon rewrite. List it first, then the rest in the order above. Unlike the other questions in this skill, scope always gets a recommendation, because some scope has to be picked and you have already surveyed the candidates.
 
-Free text through `Other` covers anything else. A scope too large to carry through every step is cut to a slice, and the report's `Scope` section names the rest.
+A scope too large to carry through every step is cut to a slice, and the report's `Scope` section names the rest.
 
 **Always out of scope:** adding features and implementing plans.
 
-Mode is whether the pass may stop for the user, and whether it may fix bugs unasked. Resolve it immediately after scope. A mode given with the invocation (`guided`, `guided-fix`, `autonomous`, or `autonomous-fix`, in any wording) is used as-is. Otherwise ask with `AskUserQuestion`, offering the four below in this order, without a recommendation:
-- **Guided** - the user stays on hand to answer questions and review raised items. Interview them with `AskUserQuestion` at any step where their answer would settle something faster or more surely than you could alone, such as the intent behind odd code, which validation route to take, or whether a bug candidate's behavior is deliberate. Items raised for review still wait for Step 6, so the user answers them together, and Step 6 puts the non-trivial decisions among them through `/consult`
-- **Guided (fix bugs)** (`guided-fix`) - guided, with every bug that has one clear fix approved in advance, as **Bugs** in Step 5 describes, so Step 6 asks only about the rest. Everything this skill says of guided mode applies to it too
-- **Autonomous** - the user steps away after the mode question, and the pass ends in a report and agenda items. Follow `When the user is away` in `practices/decisions.md`, under Step 5's own rule that every behavior change is raised. Steps 3, 6, and 8 say what changes, and Step 6 what changes again where an orchestrator dispatched the pass
-- **Autonomous (fix bugs)** (`autonomous-fix`) - autonomous, with every bug that has one clear fix approved in advance, as **Bugs** in Step 5 describes. Everything this skill says of autonomous mode applies to it too
+Mode is whether the pass may stop for the user. A mode given with the invocation (`guided` or `autonomous`, in any wording) is used as-is, and `guided-fix` and `autonomous-fix`, which older skills and agenda items may still pass, mean `guided` and `autonomous`. Otherwise ask for it without a recommendation, in the same questionnaire as scope where both are open, offering:
+- **Guided** - the user stays on hand to answer questions and review raised items. Interview them at any step where their answer would settle something faster or more surely than you could alone, such as the intent behind odd code, which validation route to take, or whether a bug candidate's behavior is deliberate. Items raised for review still wait for Step 6, so the user answers them together, and Step 6 puts the non-trivial decisions among them through `/consult`
+- **Autonomous** - the user steps away after the mode question, and the pass ends in a report and agenda items. Follow `When the user is away` in `practices/decisions.md`, under Step 5's own, stricter rule on behavior changes. Steps 3, 6, and 8 say what changes, and Step 6 what changes again where an orchestrator dispatched the pass
 
 ## 2. Load guidance
 
@@ -44,7 +44,7 @@ Find the plan behind the scope, if one exists: a document the branch or commit i
 
 Find the validation the scope warrants: build, lint, test, static analysis, runtime exercise, whatever the project prescribes.
 - None exists: continue without validation, and Step 5 runs conservative
-- It exists but is unreachable for now or needs the user (credentials, hardware, a manual exercise): in guided mode, resolve with `AskUserQuestion`
+- It exists but is unreachable for now or needs the user (credentials, hardware, a manual exercise): in guided mode, ask the user
 
 In autonomous mode, never troubleshoot validation with the user or rely on validation that needs their cooperation. Fix what you can alone, and otherwise fall back to the strongest validation that runs unattended, like a test subset, a build, or a runtime exercise you can drive yourself. Reach for static analysis alone (lint, type checks, compiler warnings, reading) only when nothing stronger runs. List each validation you could not run in the report's `Baseline`, so the user knows what still needs exercising.
 
@@ -62,13 +62,13 @@ Survey the scope and list the changes Step 5 will likely make, noting bug candid
 
 Coverage is the net under planned changes, not a goal: gaps outside them go to review.
 
-A new check exposing behavior that looks wrong still asserts what the code does today, with a one-line comment marking it suspect. Carry it into Step 5 as a bug candidate; an approved fix rewrites the check.
+A new check exposing behavior that looks wrong still asserts what the code does today, with a one-line comment marking it suspect. Carry it into Step 5 as a bug candidate, whose fix rewrites the check.
 
 Iterate on the new checks alone until they pass, then repeat Step 3's full run. That is the baseline.
 
 ## 5. Refine
 
-One rule: every change preserves observable behavior, except a **Harden** move from the Toolkit, which touches only paths that fail today. Every other behavior change, bug fixes included, goes to `Raise for review`. Within the rule, make any change that leaves the code better by the balance at the top of this skill, with whatever new files, build entries, and config it needs. Merge or delete a check only where another still defends its behavior.
+One rule: every change preserves observable behavior, except a **Harden** move from the Toolkit, which touches only paths that fail today, and a bug fix that **Bugs** below makes without asking. Every other behavior change goes to `Raise for review`. Within the rule, make any change that leaves the code better by the balance at the top of this skill, with whatever new files, build entries, and config it needs. Merge or delete a check only where another still defends its behavior.
 
 With a solid baseline, be zealous: attempt a large restructure rather than agonize over it. Without validation, be conservative: only high-confidence changes verifiable by reading. Either way, do not manufacture churn in already clean code. After each change, run the narrowest checks covering it, and save the full run for Step 7. Where a safe change depends on a raised one, hold it and fold it into that item's options.
 
@@ -76,9 +76,9 @@ Interrogate every piece of complexity: each layer, option, branch, type, and fil
 
 ### Bugs
 
-A bug is a defect that plausibly harms observable behavior: a crash, an unhandled failure, an off-by-one, a violated contract, a disputed doc (see **Document**). Hunt bugs first and raise every one: never fix one without asking, never sit on one silently. Code can be free of them, and a pass that finds none says so rather than promoting a surprise into a defect. Cover each approved fix with a check that fails before and passes after.
+A bug is a defect that plausibly harms observable behavior: a crash, an unhandled failure, an off-by-one, a violated contract, a disputed doc (see **Document**). Hunt bugs first, and never sit on one silently. Code can be free of them, and a pass that finds none says so rather than promoting a surprise into a defect.
 
-In `guided-fix` and `autonomous-fix` modes, fix a bug without asking where it has one clear fix: the fix Step 6 would offer as a lone `Implement`, or mark `(Recommended)`. Raise a bug whose fixes are a close call, because picking among them is the user's judgment. Every other behavior change is still raised.
+Fix a bug without asking where it has one clear fix: the fix Step 6 would offer as a lone `Implement`, or mark `(Recommended)`. Raise a bug whose fixes are a close call, because picking among them is the user's judgment. Cover each fix with a check that fails before and passes after.
 
 ### Toolkit
 
@@ -103,42 +103,42 @@ These moves are where refinement usually hides, not the limit of what is allowed
 ### Raise for review
 
 Raise rather than make, however good:
-- Every bug fix not approved in advance, and any other change to observable behavior
+- A bug whose fixes are a close call, and any other change to observable behavior
 - Where Step 2 found a plan, a change that contradicts it or serves none of its intent
 - A deletion, rename, or signature change whose callers cannot all be found and updated (external consumers, reflection, string-keyed dispatch, a symbol named only in config)
 - A change safe by every rule above that a reviewer could reasonably reject on taste, where neither the standards nor simplicity settle it: a new abstraction or layout, a naming scheme, a departure from a pattern the authors evidently chose, a pick between two conventions the project uses
 - A risky restructure of load-bearing code
 - Work too large for this pass
 
-Except an agent-owned decision, as `practices/decisions.md` defines it: a change in a class the project's instructions give to the agent, such as a tuning constant or a layout choice. Make that call yourself in every mode, implement it unless it is a risky restructure or too large, and list it under the report's `Decided by the agent`, because raising it hands the user a decision they delegated.
+Except an agent-owned decision: one the project's ownership doc or instructions give to the agent, as `practices/decisions.md` defines it, such as a tuning constant or a layout choice. Make that call yourself in every mode, implement it unless it is a risky restructure or too large, and list it under the report's `Decided by the agent`, because raising it hands the user a decision they delegated.
 
 ## 6. Review
 
 Open agenda items that link an earlier refine report and fall in scope join the raised items, read from that report by their ID. Check each against the current code first, locating it by its description since line numbers drift. An item already addressed, or whose code is gone, closes as resolved instead of being raised again.
 
-Walk the user through every raised item with `AskUserQuestion`, one question per item, up to four per call, bugs and other behavior changes first. Each question explains in plain terms, for a user who may not know this code, what it does and why, what is wrong, and the risk.
+Walk the user through every raised item in one questionnaire, one question per item, bugs and other behavior changes first. Each question explains in plain terms what the code does and why, what is wrong, and the risk. Leave out an item in a role the project's ownership doc gives to another person or to a model above your own: it goes under `Needs your review`, and Step 8 routes it as `practices/ownership.md` says, because the user does not hold that decision.
 
-Options are the item's alternatives, each description stating what it changes. Mark one `(Recommended)` and list it first only where it is strongly advisable over the rest, giving the reason in its description, because a mark on a close call steers the user away from a judgment that is theirs. Otherwise leave every option unmarked. Where there is no real alternative, offer a single `Implement`. The last option is always `Skip for now`, and a re-raised item offers `Drop` just before it, closing the item for good. Use `preview` for a short before/after where the choice is between code shapes.
+Options are the item's alternatives, each stating what it changes. Mark one `(Recommended)` and list it first only where it is strongly advisable over the rest, giving the reason, because a mark on a close call steers the user away from a judgment that is theirs. Where there is no real alternative, offer a single `Implement`. Offer no option to skip or drop an item, since the questionnaire's `defer` and `drop` answers already do both. Show a short before/after where the choice is between code shapes.
 
-Hand the items that are non-trivial decisions to one `/consult` through the `Skill` tool instead, before the direct questions, because a bare question carries too little context for them. `practices/decisions.md` defines the line: read it before sorting the items. Its subject lists each item's ID, location, and alternatives, and asks for `Skip for now` on every item and `Drop` on each re-raised one. Ask an item with a lone `Implement`, or a bug with one clear fix, directly.
+Hand the items that are non-trivial decisions to one `/consult` through the `Skill` tool instead, before the direct questions, because a bare question carries too little context for them. `practices/decisions.md` defines the line: read it before sorting the items. Its subject lists each item's ID, location, and alternatives. Ask an item with a lone `Implement` directly.
 
-Implement what the user chose. A new item that gets no answer goes into the report's `Needs your review`. An earlier item that gets none keeps its agenda item and stays in its own report.
+Implement what the user chose. A new item the user defers goes into the report's `Needs your review`, and a new item dropped is left undone and unrecorded. An earlier item deferred keeps its agenda item and stays in its own report.
 
 In autonomous mode, skip the walkthrough: still close earlier items as resolved where the check above finds them addressed, leave every other earlier item where it is, and carry every new raised item, with its options and any recommendation, into the report's `Needs your review`. A raised item whose only ground is taste, under the taste bullet of `Raise for review`, goes under `Taste proposals` instead, because nobody is there to weigh it and one item per proposal builds a queue the user never clears.
 
-Where an orchestrator dispatched this pass, as its plan says, it stands in for the user: instead of the walkthrough, end your turn by returning every raised item, taste proposals included, with the question, options, and any recommendation Step 6 would put to the user. Implement the orchestrator's answers when it resumes you, as you would the user's. An item it decides goes under `Changed in review` marked `(orchestrator)`, and one it leaves open goes under `Needs your review`. Where the harness cannot resume you, fall back to autonomous mode.
+Where an orchestrator dispatched this pass, as its plan says, it stands in for the user: instead of the walkthrough, end your turn by returning every raised item, taste proposals included, labeled `R1`, `R2`, and so on, with the question, options, and any recommendation Step 6 would put to the user. Leave Steps 7 and 8 until it answers, so the report is written once and IDs go only to the items still open after its answers: an ID taken for an item it then decides never reaches the agenda. Implement the orchestrator's answers when it resumes you, as you would the user's. An item it decides goes under `Changed in review`, opening with its label and `(orchestrator)`, and one it leaves open goes under `Needs your review`. Return your agent-owned decisions with the raised items, each with the alternative given up, for the orchestrator's one review item of agent-owned calls: the report still lists them under `Decided by the agent`, without an ID, and Step 8 opens no review item for them. Where the harness cannot resume you, fall back to autonomous mode.
 
 ## 7. Validate
 
 Re-run the baseline. Every signal must match it or improve.
 
-Some deltas are the point: a fix flips a check that encoded the defect, deleted code takes its tests, an extraction splits a test. Note each intended delta in the report, and fix or back out anything else. A backed-out item the user approved goes under `Needs your review` with the failure.
+Some deltas are the point: a fix flips a check that encoded the defect, deleted code takes its tests, an extraction splits a test. Note each intended delta in the report, and fix or back out anything else. A backed-out bug fix or approved item goes under `Needs your review` with the failure.
 
 Then audit every prose file this session wrote against the writing standards.
 
 ## 8. Report
 
-Close the run as `Closing a run` in `practices/reports.md` describes. The items it opens are one for each item in `Needs your review`, tagged `User Decision` where it offers the user a choice, plus one untagged review item, as `practices/agenda.md` describes, for each of `Decided by the agent` and `Taste proposals` that is not empty. The items it removes are every earlier item this pass closed, as resolved when implemented or found addressed and as dropped on `Drop`, and any item asking for this scope to be refined. Where the scope is a list of paths, the report's `result` is the `scope-hash.sh` output for them, taken now that the last edit to the scope has landed.
+Close the run as `Closing a run` in `practices/reports.md` describes. The items it opens are one for each item in `Needs your review`, tagged `User Decision` where it offers the user a choice, or as `practices/ownership.md` routes a role the user does not hold, plus one untagged review item, as `practices/agenda.md` describes, for each of `Decided by the agent` and `Taste proposals` that is not empty, except a `Decided by the agent` an orchestrator collects, as Step 6 says. The items it removes are every earlier item this pass closed, as resolved when implemented or found addressed and as dropped on `drop`, and any item asking for this scope to be refined. Where the scope is a list of paths, the report's `result` is the `scope-hash.sh` output for them, taken now that the last edit to the scope has landed.
 
 The body after the front matter is a terse log of fragments, one line per item, no restating the diff. Keep the headings verbatim and in this order, omitting a section only when it is empty. Give options only where two or more real ones exist, and a `Recommendation` line only where Step 6 would mark one `(Recommended)`.
 
@@ -152,10 +152,10 @@ The body after the front matter is a terse log of fragments, one line per item, 
 - <one line per change class, never per file, like: Inlined 4 one-caller helpers in parser/>
 
 ## Fixed
-- <one line per bug fixed without asking in a fix mode: defect, trigger, fix>
+- <one line per bug fixed without asking: defect, trigger, fix>
 
 ## Changed in review
-- <one line per item the user approved in Step 6, a bug fix as: defect, trigger, fix>
+- <one line per item approved in Step 6, a bug fix as: defect, trigger, fix>
 
 ## Decided by the agent
 - #<review item id> <one line per agent-owned decision: what was chosen, and the alternative given up>

@@ -5,6 +5,7 @@
 # Agents run this instead of their own mkdir because the Edit(**/.agent/inbox/**) deny also blocks a
 # shell command naming inbox/ as its target, while a mkdir inside a script passes.
 set -euo pipefail
+shopt -s nullglob
 
 LAYOUT_DIRS=(inbox outbox reports scripts doc)
 

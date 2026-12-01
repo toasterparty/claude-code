@@ -39,6 +39,7 @@ expect_request '{"tool_input":{}}' allow "$REASON_ALLOW"
 expect_request '{}' allow "$REASON_ALLOW"
 expect_request '{"tool_name":"Bash","tool_input":{"command":"rm -rf $W"}}' deny "$REASON_RM"
 expect_request '{"tool_name":"Bash","tool_input":{"command":"rm -rf ${W:?}/x"}}' allow "$REASON_ALLOW"
+expect_request '{"tool_name":"Monitor","tool_input":{"command":"cd build && rm -f out/*"}}' deny "$REASON_RM_AFTER_CD"
 expect_request '{"tool_name":"PowerShell","tool_input":{"command":"rm -rf ${W:?}/x"}}' deny "$REASON_RM_POWERSHELL"
 expect_request '{"tool_name":"PowerShell","tool_input":{"command":"Remove-Item -Recurse $W"}}' allow "$REASON_ALLOW"
 expect_request '{"tool_name":"Bash","tool_input":{"command":"until curl -s localhost:5198; do sleep 1; done"}}' deny "$REASON_POLL_LOOP"
@@ -47,6 +48,7 @@ expect_request '{"tool_name":"Monitor","tool_input":{"command":"while true; do g
 expect_request '{"tool_name":"PowerShell","tool_input":{"command":"while (-not (Test-Path out.txt)) { Start-Sleep 1 }"}}' deny "$REASON_POLL_LOOP"
 expect_request '{"tool_name":"Bash","tool_input":{"command":"grep -n '"'"'while sleep'"'"' notes.md"}}' allow "$REASON_ALLOW"
 expect_request '{"tool_name":"Bash","tool_input":{"command":"for f in *.md; do wc -l $f; done"}}' allow "$REASON_ALLOW"
+expect_request '{"tool_name":"AskUserQuestion","tool_input":{"questions":[{"question":"Which cache?","header":"Cache","options":[{"label":"Local","description":"x"},{"label":"Shared","description":"y"}],"multiSelect":false}]}}' deny "$REASON_ASK_USER_QUESTION"
 
 printf '%s/%s passed\n' "$((total - failed))" "$total"
 [[ $failed -eq 0 ]]

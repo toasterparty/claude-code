@@ -29,6 +29,7 @@ $requests = @(
     @{ json = '{}'; decision = 'allow'; reason = $ReasonAllow }
     @{ json = '{"tool_name":"Bash","tool_input":{"command":"rm -rf $W"}}'; decision = 'deny'; reason = $ReasonRm }
     @{ json = '{"tool_name":"Bash","tool_input":{"command":"rm -rf ${W:?}/x"}}'; decision = 'allow'; reason = $ReasonAllow }
+    @{ json = '{"tool_name":"Monitor","tool_input":{"command":"cd build && rm -f out/*"}}'; decision = 'deny'; reason = $ReasonRmAfterCd }
     @{ json = '{"tool_name":"PowerShell","tool_input":{"command":"rm -rf ${W:?}/x"}}'; decision = 'deny'; reason = $ReasonRmPowerShell }
     @{ json = '{"tool_name":"PowerShell","tool_input":{"command":"Remove-Item -Recurse $W"}}'; decision = 'allow'; reason = $ReasonAllow }
     @{ json = '{"tool_name":"Bash","tool_input":{"command":"until curl -s localhost:5198; do sleep 1; done"}}'; decision = 'deny'; reason = $ReasonPollLoop }
@@ -37,6 +38,7 @@ $requests = @(
     @{ json = '{"tool_name":"PowerShell","tool_input":{"command":"while (-not (Test-Path out.txt)) { Start-Sleep 1 }"}}'; decision = 'deny'; reason = $ReasonPollLoop }
     @{ json = '{"tool_name":"Bash","tool_input":{"command":"grep -n ''while sleep'' notes.md"}}'; decision = 'allow'; reason = $ReasonAllow }
     @{ json = '{"tool_name":"Bash","tool_input":{"command":"for f in *.md; do wc -l $f; done"}}'; decision = 'allow'; reason = $ReasonAllow }
+    @{ json = '{"tool_name":"AskUserQuestion","tool_input":{"questions":[{"question":"Which cache?","header":"Cache","options":[{"label":"Local","description":"x"},{"label":"Shared","description":"y"}],"multiSelect":false}]}}'; decision = 'deny'; reason = $ReasonAskUserQuestion }
 )
 foreach ($request in $requests) {
     $total++

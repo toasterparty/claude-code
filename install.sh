@@ -76,7 +76,9 @@ resolve_hook_placeholders() {
         --arg agenda_reminder "bash \"$CLAUDE_DIR/hooks/agenda-reminder.sh\"" \
         --arg code_reminder "bash \"$CLAUDE_DIR/hooks/code-reminder.sh\"" \
         --arg status_line "bash \"$CLAUDE_DIR/hooks/status-line.sh\"" \
-        'walk(if . == "{{PERMISSION_GATE}}" then $permission_gate elif . == "{{PROSE_GATE}}" then $prose_gate elif . == "{{SESSION_START}}" then $session_start elif . == "{{AGENDA_REMINDER}}" then $agenda_reminder elif . == "{{CODE_REMINDER}}" then $code_reminder elif . == "{{STATUS_LINE}}" then $status_line else . end)' "$1"
+        --arg session_reserve "bash \"$CLAUDE_DIR/hooks/session-reserve.sh\"" \
+        --arg session_reserve_poll "bash \"$CLAUDE_DIR/hooks/session-reserve-poll.sh\"" \
+        'walk(if . == "{{PERMISSION_GATE}}" then $permission_gate elif . == "{{PROSE_GATE}}" then $prose_gate elif . == "{{SESSION_START}}" then $session_start elif . == "{{AGENDA_REMINDER}}" then $agenda_reminder elif . == "{{CODE_REMINDER}}" then $code_reminder elif . == "{{STATUS_LINE}}" then $status_line elif . == "{{SESSION_RESERVE}}" then $session_reserve elif . == "{{SESSION_RESERVE_POLL}}" then $session_reserve_poll else . end)' "$1"
 }
 
 # Replace each top-level entry of $CLAUDE_DIR that this repo owns with a fresh copy from $src,

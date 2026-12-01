@@ -1,0 +1,69 @@
+# Session reserve cases, tab-separated, each led by the decision it checks. Both session-reserve twins
+# must agree on every line. Blank lines and # lines are skipped. A - field stands for empty. Times are
+# epoch seconds. A usage field is a usage cache line: "<fetched_at> <used_pct> <resets_at>", or
+# "<fetched_at> none" for an account without a 5-hour limit.
+
+# pause: now, hibernate file, exempt file, usage cache, the session's pause
+pause	1000	-	-	-	-
+pause	1000	-	-	900 89 5000	-
+pause	1000	-	-	900 90 5000	reserve
+# A reading at or past the threshold holds however old it is, since usage only grows within a window
+pause	1000	-	-	10 95 5000	reserve
+# Once the window resets, its reading no longer pauses
+pause	5000	-	-	900 95 5000	-
+pause	1000	-	-	900 none	-
+# A prompt exempts the session until the window resets, and the next window pauses it again
+pause	1000	-	5000	900 95 5000	-
+pause	5000	-	5000	4900 92 9000	reserve
+# A pause set by hand holds whatever the usage, until its time
+pause	1000	prompt	-	-	hibernate prompt
+pause	1000	1500	-	900 10 5000	hibernate 1500
+pause	1500	1500	-	900 10 5000	-
+# A pause set by hand can end into a reserve pause
+pause	1500	1500	-	900 95 5000	reserve
+
+# consent: the session's pause, 1 when the session is headless, the prompt's first line, the decision
+consent	reserve	0	Fix the failing test	resume
+consent	hibernate prompt	0	Fix the failing test	resume
+consent	hibernate 1500	0	carry on	resume
+# A prompt to a session that is not paused changes nothing
+consent	-	0	Fix the failing test	skip
+# A headless run's prompt comes from whatever launched it
+consent	reserve	1	Fix the failing test	skip
+# A finished background task or subagent reports back as a prompt
+consent	reserve	0	<task-notification>	skip
+# The /hibernate command sets the pause itself
+consent	reserve	0	/hibernate	skip
+consent	reserve	0	/hibernate until 17:00	skip
+consent	hibernate prompt	0	/hibernate off	skip
+# Only the command itself is exempt, not a longer name or a mention
+consent	reserve	0	/hibernated	resume
+consent	reserve	0	Explain what /hibernate does	resume
+
+# poll: now, usage cache, polled_at file, whether the refresh runs claude
+poll	1000	-	-	due
+poll	1000	800 50 5000	-	skip
+poll	1000	700 50 5000	-	due
+# A poll that left the cache as it was still waits out the interval
+poll	1000	700 50 5000	800	skip
+poll	1000	700 50 5000	700	due
+# Nothing is learned from a reading at or past the threshold before its reset
+poll	1000	100 95 5000	-	skip
+poll	5000	100 95 5000	-	due
+# An account without a limit is rechecked hourly, not every interval
+poll	1000	100 none	-	skip
+poll	3700	100 none	-	due
+
+# parse: now, the Current session line of a /usage report, the cache fields it gives. The runners turn
+# {middot} into the middle dot (U+00B7) /usage prints, and run in US Pacific time.
+parse	1796079600	Current session: 27% used {middot} resets Nov 30, 6:30pm (America/Los_Angeles)	27 1796092200
+parse	1796061600	Current session: 61% used {middot} resets Nov 30, 12:30pm (America/Los_Angeles)	61 1796070600
+# A whole hour drops its minutes, and 12am is midnight
+parse	1796641200	Current session: 4% used {middot} resets Dec 7, 6am (America/Los_Angeles)	4 1796652000
+parse	1796101200	Current session: 88% used {middot} resets Dec 1, 12am (America/Los_Angeles)	88 1796112000
+# A reset in January seen on 31 December falls in the next year
+parse	1798786800	Current session: 50% used {middot} resets Jan 1, 2am (America/Los_Angeles)	50 1798797600
+# A report without a Current session line means the account has no 5-hour limit
+parse	1796079600	Current week (all models): 4% used {middot} resets Dec 7, 6am (America/Los_Angeles)	none
+# A Current session line in an unknown shape parses to nothing
+parse	1796079600	Current session: unavailable	-

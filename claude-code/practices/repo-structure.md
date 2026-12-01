@@ -11,6 +11,7 @@ build/                         every generated file, ignored by its own .gitigno
 doc/user/*.md                  using the project
 doc/maintainer/*.md            working on the project
 doc/maintainer/references.md   related repositories and more
+doc/maintainer/ownership.md    who holds each role, opt-in: see practices/ownership.md
 .vscode/extensions.json        recommended editor extensions
 .agent/AGENTS.md               agent instructions, untracked
 ```
@@ -35,6 +36,7 @@ doc/maintainer/references.md   related repositories and more
 !.gitignore
 !extensions.json
 ```
+- Claude Code refuses an agent's write into `.vscode/`, as into every folder it protects (`.git/`, `.cargo/`, `.devcontainer/`, `.claude/`, and others), and no permission rule or hook clears that. Write each file bound for such a folder to `.agent/outbox/` with its exact content instead, and add a `User Task` agenda item linking it, for the user to copy into place. Never route the write through a script that slips it past the check.
 
 ## Makefile
 Every project gets a top-level Makefile as its developer interface: a few memorable, hand-typed targets that hide the language, framework, and buildsystem. Keep it simple enough to read as introductory documentation. Before writing it, read `languages/make.md`.

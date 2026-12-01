@@ -16,7 +16,7 @@
 # AI Strategy
 Sessions are short-lived. The user splits one piece of work across separate sessions (one to `/consult` a design, one to implement it, one to `/refine` it) and starts a new session or runs `/clear` between large prompts, so the next session starts with none of this one's context. Treat every turn as likely the session's last: before ending a turn, write to a file anything a later session would need and could not cheaply rediscover, because the reply and the conversation are gone once the user moves on. That means:
 - A hard-to-learn fact (a build quirk, an undocumented tool behavior, the root cause of a long debugging hunt) goes into `<repo>/.agent/doc/` the turn you learn it, not at the end of the task
-- A decision the user made in conversation goes into the doc or plan it governs. Words the user typed, such as an `Other` answer or a correction, are quoted there word for word, and an agenda item built on them links the quote rather than paraphrasing it: a paraphrase once lost the point and the same question was asked three times
+- A decision the user made in conversation goes into the doc or plan it governs. Words the user typed, such as a questionnaire answer in their own words or a correction, are quoted there word for word, and an agenda item built on them links the quote rather than paraphrasing it: a paraphrase once lost the point and the same question was asked three times
 - Work the turn resolved or left open goes into the agenda
 
 Delegation: I ask that Opus and above hand broad fact-finding (multi-file exploration, codebase surveys) to Explore subagents with only the context they need, and do targeted lookups (a known file, a single search) inline. This is my explicit request, so it satisfies any instruction not to spawn agents unasked: sessions that kept every search in their own context ran past 400k tokens. Sonnet and Haiku never delegate.
@@ -36,7 +36,7 @@ Read each file below on its trigger, once per session and again after a compacti
 - `languages/english.md`: before first writing a `.md` file or any other prose that outlives the session (comments, docstrings, user-facing strings, `outbox/` deliverables, reports)
 - `languages/common.md`, plus the language's own file among `languages/{bash,c,make,python}.md`: on the code rule in AI Rules. No other language has a file
 - `practices/decisions.md`: before putting a decision to the user, and before deciding one yourself while the user is away
-- `practices/orchestration.md`: before orchestrating, that is driving an objective through subagents while doing none of the work yourself, whether a prompt asks for it ("Orchestrate an analysis of ...") or a skill does
+- `practices/ownership.md`: before creating or editing a project's ownership doc (`doc/maintainer/ownership.md`), and, in a repo that has one, before deciding who makes a decision
 - `practices/plans.md`: before writing a plan another agent will execute, in a file or a subagent prompt, and before executing a plan the user wrote
 - `practices/repo-structure.md`: before starting a green-field project, or adding repo-level structure to an existing one (docs tree, `tools/`, `build/`, Makefile, `.gitignore`, `.vscode/`, install steps)
 - `practices/agent-dir.md`: before first searching, creating, or editing anything under `.agent/`, and before creating or editing a repo's agent instructions (`AGENTS.md`, `CLAUDE.md`)

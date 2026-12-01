@@ -1,16 +1,21 @@
-# Asserts session-start.ps1 against test/session-start-cases.tsv and the fixtures below.
+# Asserts session-start.ps1 against test/session-start-cases.tsv and the cases below.
 # Run run-session-start-tests.sh for the .sh twin.
 $ErrorActionPreference = 'Stop'
 
 $TopDir = Split-Path -Parent $PSScriptRoot
-. (Join-Path $TopDir 'claude-code\hooks\session-start.ps1') -LibraryOnly
+$Hook = Join-Path $TopDir 'claude-code\hooks\session-start.ps1'
+. $Hook -LibraryOnly
+
+$fixtureDir = Join-Path ([System.IO.Path]::GetTempPath()) ([System.IO.Path]::GetRandomFileName())
+New-Item -ItemType Directory -Path $fixtureDir | Out-Null
+$savedCeiling = $env:GIT_CEILING_DIRECTORIES
 
 $total = 0
 $failed = 0
 
 function Test-Case($expected, $actual, $label) {
     $script:total++
-    if ([string]$actual -ne [string]$expected) {
+    if ([string]$actual -cne [string]$expected) {
         $script:failed++
         "FAIL expected=$expected actual=$actual : $label"
     }
@@ -21,32 +26,89 @@ function ConvertFrom-Dash($field) {
     return $field
 }
 
-foreach ($line in Get-Content (Join-Path $PSScriptRoot 'session-start-cases.tsv')) {
-    if (-not $line.Trim() -or $line.StartsWith('#')) { continue }
-
-    $fields = $line -split "`t", 3
-    $deployed = ConvertFrom-Dash $fields[0]
-    $latest = ConvertFrom-Dash $fields[1]
-    $expected = ConvertFrom-Dash $fields[2]
-    Test-Case $expected (Get-DriftMessage $deployed $latest) "deployed=$($fields[0]) latest=$($fields[1])"
+function Test-DriftCase($fields) {
+    $deployed, $latest, $expected = $fields -split "`t", 3
+    Test-Case (ConvertFrom-Dash $expected) (Get-DriftMessage (ConvertFrom-Dash $deployed) (ConvertFrom-Dash $latest)) "deployed=$deployed latest=$latest"
 }
 
-$fixtureDir = Join-Path ([System.IO.Path]::GetTempPath()) ([System.IO.Path]::GetRandomFileName())
-New-Item -ItemType Directory -Path (Join-Path $fixtureDir 'with\.agent'), (Join-Path $fixtureDir 'without') | Out-Null
-try {
-    Set-Content -LiteralPath (Join-Path $fixtureDir 'with\.agent\AGENTS.md') -Value 'memory'
+# Builds a repo root holding the files a context case lists, and returns its path.
+function New-ContextFixture($files) {
+    $root = Join-Path $fixtureDir $files
+    New-Item -ItemType Directory -Force -Path $root | Out-Null
+    if ($files -match 'memory') {
+        New-Item -ItemType Directory -Force -Path (Join-Path $root '.agent') | Out-Null
+        Set-Content -LiteralPath (Join-Path $root '.agent\AGENTS.md') -Value 'memory'
+    }
+    if ($files -match 'ownership') {
+        New-Item -ItemType Directory -Force -Path (Join-Path $root 'doc\maintainer') | Out-Null
+        Set-Content -LiteralPath (Join-Path $root 'doc\maintainer\ownership.md') -Value 'ownership'
+    }
+    $root
+}
 
-    Test-Case (Join-Path (Join-Path $fixtureDir 'with') '.agent/AGENTS.md') (Find-ProjectMemory (Join-Path $fixtureDir 'with')) 'directory holding .agent/AGENTS.md'
-    Test-Case '' (Find-ProjectMemory (Join-Path $fixtureDir 'without')) 'directory without .agent/AGENTS.md'
+function Test-ContextCase($fields) {
+    $files, $expected = $fields -split "`t", 2
+    $root = New-ContextFixture $files
+    $expected = (ConvertFrom-Dash $expected).Replace('\n', "`n")
+    $expected = $expected.Replace('<memory>', (Join-Path $root '.agent/AGENTS.md'))
+    $expected = $expected.Replace('<ownership>', (Join-Path $root 'doc/maintainer/ownership.md'))
+    Test-Case $expected (Get-RepoContext $root) "context files=$files"
+}
+
+# Runs the hook as Claude Code does, under Windows PowerShell 5.1 with UTF-8 bytes on stdin, and reads
+# its stdout as UTF-8.
+function Invoke-Hook($request) {
+    $encoding = [System.Text.UTF8Encoding]::new($false)
+    $start = [System.Diagnostics.ProcessStartInfo]::new('powershell', "-NoProfile -NonInteractive -File `"$Hook`"")
+    $start.UseShellExecute = $false
+    $start.RedirectStandardInput = $true
+    $start.RedirectStandardOutput = $true
+    $start.StandardOutputEncoding = $encoding
+    $process = [System.Diagnostics.Process]::Start($start)
+    $bytes = $encoding.GetBytes($request)
+    $process.StandardInput.BaseStream.Write($bytes, 0, $bytes.Length)
+    $process.StandardInput.Close()
+    $output = $process.StandardOutput.ReadToEnd()
+    $process.WaitForExit()
+    $output
+}
+
+try {
+    foreach ($line in Get-Content (Join-Path $PSScriptRoot 'session-start-cases.tsv')) {
+        if (-not $line.Trim() -or $line.StartsWith('#')) { continue }
+
+        $kind, $fields = $line -split "`t", 2
+        switch ($kind) {
+            'drift' { Test-DriftCase $fields }
+            'context' { Test-ContextCase $fields }
+            default { throw "unknown case kind '$kind'" }
+        }
+    }
+
+    # The ceiling keeps the fixture's non-repo directories from finding a repo above the temp dir.
+    $env:GIT_CEILING_DIRECTORIES = $fixtureDir
+    $repo = Join-Path $fixtureDir 'repo'
+    $plain = Join-Path $fixtureDir 'plain'
+    git init -q $repo
+    New-Item -ItemType Directory -Path (Join-Path $repo 'sub\deeper'), $plain | Out-Null
+    Test-Case $true (Test-Path -LiteralPath (Join-Path (Resolve-RepoRoot (Join-Path $repo 'sub\deeper')) '.git')) 'a subdirectory of a repo resolves to the root holding .git'
+    Test-Case $plain (Resolve-RepoRoot $plain) 'a directory outside any repo resolves to itself'
+
+    $dir = Join-Path $plain "caf$([char]0xE9)"
+    New-Item -ItemType Directory -Path (Join-Path $dir '.agent') | Out-Null
+    [System.IO.File]::WriteAllText((Join-Path $dir '.agent\AGENTS.md'), "memory caf$([char]0xE9)`n")
+    $output = Invoke-Hook (@{ source = 'clear'; cwd = $dir } | ConvertTo-Json -Compress) | ConvertFrom-Json
+    Test-Case "Contents of $dir\.agent\AGENTS.md (project memory):`n`nmemory caf$([char]0xE9)" $output.hookSpecificOutput.additionalContext 'a non-ASCII directory and project memory pass through end to end'
 }
 finally {
+    $env:GIT_CEILING_DIRECTORIES = $savedCeiling
     Remove-Item -Recurse -Force $fixtureDir
 }
 
 foreach ($source in 'startup', 'clear', 'compact') {
-    Test-Case $true ($source -match $MemorySources) "memory loads on $source"
+    Test-Case $true ($source -match $ContextSources) "context loads on $source"
 }
-Test-Case $false ('resume' -match $MemorySources) 'memory skips resume'
+Test-Case $false ('resume' -match $ContextSources) 'context skips resume'
 Test-Case $true ('startup' -match $DriftSources) 'drift checks on startup'
 foreach ($source in 'resume', 'clear', 'compact') {
     Test-Case $false ($source -match $DriftSources) "drift skips $source"

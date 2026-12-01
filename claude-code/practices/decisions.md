@@ -1,5 +1,5 @@
 # Decisions for the user
-Put a non-trivial decision to the user through `/consult`, invoked with the `Skill` tool, never as a bare question, because a bare question carries too little context for it. Ask the rest directly. Where `/consult` is not installed, ask every decision directly, giving each the context a non-trivial one needs.
+Put a non-trivial decision to the user through `/consult`, invoked with the `Skill` tool, never as a bare question, because a bare question carries too little context for it. Ask the rest directly, in a questionnaire under the questionnaire rule in `output-styles/concise-plus.md`. Where `/consult` is not installed, ask every decision directly, giving each the context a non-trivial one needs.
 
 A decision is non-trivial when any of these holds:
 - The options differ in behavior a client, user, or operator can observe, such as a reply or error code, an ordering, a timing, a wire format, or a log line, or in a resource budget such as memory, flash, or a task
@@ -13,7 +13,7 @@ Ask directly instead:
 - A pick between agenda items, or an item's fate: remove, keep, or skip
 - A bug with one clear fix, or a change whose only option is `Implement`
 
-Ask neither way an agent-owned decision: one of a class the project's instructions assign to the agent, such as tuning constants or code structure. This holds even where a bullet above would make it non-trivial, because the user delegated the class to save their attention, and asking hands it back. The agent makes it, and a run that made any records them in its report under one review item, as `practices/agenda.md` describes, so the user can veto them in bulk. A decision the instructions leave to the user, or do not mention, stays under the rules above.
+Ask neither way an agent-owned decision: one in a role the project's ownership doc gives to a model at or below the session's own, as `practices/ownership.md` describes, or, in a project without that doc, one of a class the project's instructions assign to the agent, such as tuning constants or code structure. This holds even where a bullet above would make it non-trivial, because the user delegated the class to save their attention, and asking hands it back. The agent makes it, and a run that made any records them in its report under one review item, as `practices/agenda.md` describes, so the user can veto them in bulk. A decision the ownership doc or the instructions leave to the user, or do not mention, stays under the rules above. One the ownership doc gives to another person, or to a model above the session's own, goes where `practices/ownership.md` routes it.
 
 Before asking, check each factual premise the question rests on against the code, data, or log that settles it, and state the evidence in the question. A claim relayed from another agent, such as a subagent's "this never happens", is a premise: restate the search it covered, or the user weighs a claim nobody verified.
 
@@ -27,4 +27,4 @@ Once the user has stepped away, at the point the skill, plan, or user names, a r
 
 Logged means listed in the run's report, or a subagent's result, with the alternative given up. Raised means an agenda item tagged `User Decision`, with the work that needs it tagged `blocked by` it. A skill may raise more than this, as `/refine` raises every behavior change.
 
-A subagent sorts its questions the same way but raises to its parent session, in its result, since only the top-level session edits the agenda. A parent that orchestrates stands in as the interim user for what its subagents raise and decides each question itself, as `practices/orchestration.md` describes.
+A subagent sorts its questions the same way but raises to its parent session, in its result, since only the top-level session edits the agenda. A parent that orchestrates stands in as the interim user for what its subagents raise and decides each question itself, as `/orchestrate` describes.

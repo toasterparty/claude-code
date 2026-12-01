@@ -1,7 +1,9 @@
-# SessionStart hook (Windows): title the session with its directory name, load the project memory in <repo>/.agent/AGENTS.md, which Claude
-# Code itself loads only once a file under .agent/ is read, and warn the user when the deployed
-# config lags main. Install stamps the deployed commit beside hooks/. The root AGENTS.md loads
-# natively through pluginConfigs in settings.json, so printing it here would load it twice.
+# SessionStart hook (Windows): title the session with its directory name, load the project memory in
+# <repo>/.agent/AGENTS.md, which Claude Code itself loads only once a file under .agent/ is read, then
+# the ownership doc in <repo>/doc/maintainer/ownership.md, which practices/ownership.md makes
+# mandatory reading, and warn the user when the deployed config lags main. Install stamps the deployed
+# commit beside hooks/. The root AGENTS.md loads natively through pluginConfigs in settings.json, so
+# printing it here would load it twice.
 #
 # Every change here is mirrored in session-start.sh, and test/session-start-cases.tsv must pass on both.
 param(
@@ -15,9 +17,13 @@ $DeployedCommitFile = Join-Path $PSScriptRoot '..\.deployed-commit'
 $LatestCommitUrl = 'https://api.github.com/repos/toasterparty/claude-code/commits/main'
 $FetchTimeoutS = 3
 $ShortShaLen = 7
+$OwnershipLabel = 'ownership doc: route each decision to the owner of its role, as practices/ownership.md describes'
+# Claude Code exchanges hook JSON as UTF-8, while PowerShell's console streams follow the console's
+# code page and Windows PowerShell's Get-Content reads a file without a byte-order mark as ANSI.
+$Utf8 = [System.Text.UTF8Encoding]::new($false)
 
-# A resumed session already holds the memory it loaded at its start.
-$MemorySources = '^(startup|clear|compact)$'
+# A resumed session already holds the context it loaded at its start.
+$ContextSources = '^(startup|clear|compact)$'
 $DriftSources = '^startup$'
 
 # Claude Code applies a hook's sessionTitle only on these sources.
@@ -30,39 +36,44 @@ function Get-SessionTitle($cwd, $existingTitle) {
     ($cwd -replace '\\', '/').TrimEnd('/').Split('/')[-1]
 }
 
-# Returns the project memory path for the session's working directory, or nothing.
-function Find-ProjectMemory($cwd) {
+function Resolve-RepoRoot($cwd) {
     $top = $null
     try { $top = git -C $cwd rev-parse --show-toplevel 2>$null } catch {}
-    if (-not $top) { $top = $cwd }
-    $path = Join-Path $top '.agent/AGENTS.md'
-    if (Test-Path -LiteralPath $path -PathType Leaf) { return $path }
+    if (-not $top) { return $cwd }
+    return $top
 }
 
-# Returns the drift warning, or nothing when either commit is unknown or they match.
+function Get-FileSection($path, $label) {
+    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { return }
+    $content = [System.IO.File]::ReadAllText($path, $Utf8).TrimEnd()
+    "Contents of $path ($label):`n`n$content"
+}
+
+function Get-RepoContext($root) {
+    $memory = Get-FileSection (Join-Path $root '.agent/AGENTS.md') 'project memory'
+    $ownership = Get-FileSection (Join-Path $root 'doc/maintainer/ownership.md') $OwnershipLabel
+    (@($memory, $ownership) | Where-Object { $_ }) -join "`n`n"
+}
+
 function Get-DriftMessage($deployed, $latest) {
     if (-not $deployed -or -not $latest -or $deployed -eq $latest) { return }
     $short = { param($sha) $sha.Substring(0, [Math]::Min($ShortShaLen, $sha.Length)) }
     'claude-code config deployed from {0}, main is at {1}' -f (& $short $deployed), (& $short $latest)
 }
 
-# Returns the commit main points at, or nothing when offline.
 function Get-LatestCommit {
     try { return [string](Invoke-RestMethod -Uri $LatestCommitUrl -TimeoutSec $FetchTimeoutS -UseBasicParsing).sha } catch {}
 }
 
 function Invoke-SessionStart {
-    $request = [Console]::In.ReadToEnd() | ConvertFrom-Json
+    $request = [System.IO.StreamReader]::new([Console]::OpenStandardInput(), $Utf8).ReadToEnd() | ConvertFrom-Json
     $source = if ($request.PSObject.Properties['source']) { [string]$request.source } else { '' }
     $cwd = if ($request.PSObject.Properties['cwd']) { [string]$request.cwd } else { '' }
 
     $specific = @{ hookEventName = 'SessionStart' }
-    if ($source -match $MemorySources -and $cwd) {
-        $memoryPath = Find-ProjectMemory $cwd
-        if ($memoryPath) {
-            $content = (Get-Content -Raw -LiteralPath $memoryPath).TrimEnd()
-            $specific.additionalContext = "Contents of $memoryPath (project memory):`n`n$content"
-        }
+    if ($source -match $ContextSources -and $cwd) {
+        $context = Get-RepoContext (Resolve-RepoRoot $cwd)
+        if ($context) { $specific.additionalContext = $context }
     }
 
     if ($source -match $TitleSources) {
@@ -75,13 +86,14 @@ function Invoke-SessionStart {
     if ($specific.Count -gt 1) { $payload.hookSpecificOutput = $specific }
 
     if ($source -match $DriftSources -and (Test-Path -LiteralPath $DeployedCommitFile)) {
-        $deployed = (Get-Content -Raw -LiteralPath $DeployedCommitFile).Trim()
+        $deployed = [System.IO.File]::ReadAllText($DeployedCommitFile).Trim()
         $message = Get-DriftMessage $deployed (Get-LatestCommit)
         if ($message) { $payload.systemMessage = $message }
     }
 
     if ($payload.Count -eq 0) { return }
-    [Console]::Out.Write((ConvertTo-Json $payload -Depth 5 -Compress))
+    $bytes = $Utf8.GetBytes((ConvertTo-Json $payload -Depth 5 -Compress))
+    [Console]::OpenStandardOutput().Write($bytes, 0, $bytes.Length)
 }
 
 if (-not $LibraryOnly) {
