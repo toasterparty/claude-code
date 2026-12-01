@@ -152,6 +152,7 @@
   "tui": "fullscreen",
   "prefersReducedMotion": true,
   "precomputeCompactionEnabled": false,
+  "autoCompactWindow": 400000,
   "terminalProgressBarEnabled": false,
   "autoMemoryEnabled": false,
   "pluginConfigs": {
