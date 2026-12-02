@@ -14,8 +14,6 @@ Governance, meaning this document and the instructions the repository gives agen
 | **Delegated** | Humans own the judgment, but an agent may settle open decisions itself during execution. |
 | **Autonomous** | An agent may make judgments without consulting anyone, and has full discretion over how the domain's tasks are done. |
 
-Review, the check of a finished change before it ships, is a domain of its own. The Review row sets its authority, whatever the change's own domain holds.
-
 The default authority level, for a domain with no row or a blank cell, is **Supervised**.
 
 A change ships when `<DEFINE HERE>`.
@@ -34,7 +32,7 @@ A change ships when `<DEFINE HERE>`.
 | Releases | | Versions, when to release, and release notes |
 | Deployment | | Where and when the project runs, the hosts and infrastructure config it runs on, and rollback |
 | Testing | | What must be tested, the bar a change must pass to land, and the test infrastructure |
-| Review | | Checking a finished change before it ships, and approving or rejecting it |
+| Review | | Checking a finished change before it ships, and approving or rejecting it, whatever authority the change's own domain holds |
 | Implementation | | Code structure, names inside a component, tuning constants, and other code choices no other row covers |
 | Implementation: `<component>` | | The same, for one component governed apart from the rest |
 | Adjacent: `<repository>` | | Changes this project needs in a parent, child, or sibling repository |
