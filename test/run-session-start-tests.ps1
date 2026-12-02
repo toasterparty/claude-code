@@ -44,9 +44,13 @@ function New-ContextFixture($files) {
         New-Item -ItemType Directory -Force -Path (Join-Path $root '.agent\doc') | Out-Null
         Set-Content -LiteralPath (Join-Path $root '.agent\doc\index.md') -Value 'index'
     }
-    if ($files -match 'ownership') {
+    if ($files -match 'governance') {
         New-Item -ItemType Directory -Force -Path (Join-Path $root 'doc\maintainer') | Out-Null
-        Set-Content -LiteralPath (Join-Path $root 'doc\maintainer\ownership.md') -Value 'ownership'
+        Set-Content -LiteralPath (Join-Path $root 'doc\maintainer\governance.md') -Value 'governance'
+    }
+    if ($files -match 'personal') {
+        New-Item -ItemType Directory -Force -Path (Join-Path $root '.agent') | Out-Null
+        Set-Content -LiteralPath (Join-Path $root '.agent\governance.md') -Value 'personal'
     }
     $root
 }
@@ -57,7 +61,8 @@ function Test-ContextCase($fields) {
     $expected = (ConvertFrom-Dash $expected).Replace('\n', "`n")
     $expected = $expected.Replace('<memory>', (Join-Path $root '.agent/AGENTS.md'))
     $expected = $expected.Replace('<index>', (Join-Path $root '.agent/doc/index.md'))
-    $expected = $expected.Replace('<ownership>', (Join-Path $root 'doc/maintainer/ownership.md'))
+    $expected = $expected.Replace('<governance>', (Join-Path $root 'doc/maintainer/governance.md'))
+    $expected = $expected.Replace('<personal>', (Join-Path $root '.agent/governance.md'))
     Test-Case $expected (Get-RepoContext $root) "context files=$files"
 }
 

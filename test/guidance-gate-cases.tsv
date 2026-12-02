@@ -53,9 +53,11 @@ practices/scratch-clones.md	Read	/repo/.agent/git/upstream/src/main.c
 practices/agent-dir.md,practices/scratch-clones.md	Grep	/repo/.agent/git/upstream
 -	Read	/repo/.agent/gitignore
 
-# The ownership doc, on an edit
-languages/english.md,practices/ownership.md	Edit	/repo/doc/maintainer/ownership.md
--	Read	/repo/doc/maintainer/ownership.md
+# The governance docs, tracked and personal, on an edit
+languages/english.md,practices/governance.md,practices/governance/template.md	Edit	/repo/doc/maintainer/governance.md
+languages/english.md,practices/agent-dir.md,practices/governance.md,practices/governance/template.md	Write	C:\repo\.agent\governance.md
+-	Read	/repo/doc/maintainer/governance.md
+languages/english.md	Edit	/repo/doc/governance.md
 
 # Other tools and calls without a path decide nothing
 -	Bash	/repo/.agent/doc/agenda.md

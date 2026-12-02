@@ -2,9 +2,9 @@
 # Blank lines and # lines are skipped. A - field stands for empty.
 #
 # drift: deployed commit, commit main points at, expected drift warning.
-# context: files under the repo root (any of memory, index, and ownership, comma-separated), expected
-# additional context, with <memory>, <index>, and <ownership> standing for each file's path and \n for
-# a newline.
+# context: files under the repo root (any of memory, index, governance, and personal, comma-separated),
+# expected additional context, with <memory>, <index>, <governance>, and <personal> standing for each
+# file's path and \n for a newline.
 
 # Up to date
 drift	0123456789abcdef0123456789abcdef01234567	0123456789abcdef0123456789abcdef01234567	-
@@ -17,18 +17,22 @@ drift	-	fedcba9876543210fedcba9876543210fedcba98	-
 drift	0123456789abcdef0123456789abcdef01234567	-	-
 drift	-	-	-
 
-# A repo with neither file loads nothing
+# A repo with no file loads nothing
 context	-	-
 
-# Project memory without an ownership doc
+# Project memory without a governance doc
 context	memory	Contents of <memory> (project memory):\n\nmemory
 
-# An ownership doc without project memory
-context	ownership	Contents of <ownership> (ownership doc: route each decision to the owner of its role, as practices/ownership.md describes):\n\nownership
+# A governance doc without project memory
+context	governance	Contents of <governance> (governance doc: agent authority in each domain, as practices/governance.md describes):\n\ngovernance
 
 # Both load, project memory first
-context	memory,ownership	Contents of <memory> (project memory):\n\nmemory\n\nContents of <ownership> (ownership doc: route each decision to the owner of its role, as practices/ownership.md describes):\n\nownership
+context	memory,governance	Contents of <memory> (project memory):\n\nmemory\n\nContents of <governance> (governance doc: agent authority in each domain, as practices/governance.md describes):\n\ngovernance
 
-# The doc index alone, and between project memory and the ownership doc
+# The personal governance doc alone, and after the tracked one it overrides
+context	personal	Contents of <personal> (personal governance doc: each row replaces the governance doc's row for the same domain):\n\npersonal
+context	governance,personal	Contents of <governance> (governance doc: agent authority in each domain, as practices/governance.md describes):\n\ngovernance\n\nContents of <personal> (personal governance doc: each row replaces the governance doc's row for the same domain):\n\npersonal
+
+# The doc index alone, and between project memory and the governance docs
 context	index	Contents of <index> (doc index: read each doc when its line says a task needs it):\n\nindex
-context	memory,index,ownership	Contents of <memory> (project memory):\n\nmemory\n\nContents of <index> (doc index: read each doc when its line says a task needs it):\n\nindex\n\nContents of <ownership> (ownership doc: route each decision to the owner of its role, as practices/ownership.md describes):\n\nownership
+context	memory,index,governance,personal	Contents of <memory> (project memory):\n\nmemory\n\nContents of <index> (doc index: read each doc when its line says a task needs it):\n\nindex\n\nContents of <governance> (governance doc: agent authority in each domain, as practices/governance.md describes):\n\ngovernance\n\nContents of <personal> (personal governance doc: each row replaces the governance doc's row for the same domain):\n\npersonal

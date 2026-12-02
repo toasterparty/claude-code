@@ -37,7 +37,7 @@ Paths in this file and in every guidance file are relative to this file's direct
 - `languages/common.md`, plus the language's own file: on the code rule in AI Rules
 - `practices/decisions.md`: before putting a decision to the user, and before deciding one yourself in unattended mode
 - `practices/debugging.md`: before naming the cause of a bug or failure, or reporting a fix as working
-- `practices/ownership.md`: in a repo with an ownership doc (`doc/maintainer/ownership.md`), before deciding who makes a decision
+- `practices/governance.md`: in a repo with a governance doc (`doc/maintainer/governance.md` or `.agent/governance.md`), before deciding who makes a decision
 - `practices/plans.md`: before writing a plan another agent will execute, in a file or a subagent prompt, and before executing a plan the user wrote
 - `practices/repo-structure.md`: before starting a green-field project, or adding repo-level structure to an existing one (docs tree, `tools/`, `build/`, Makefile, `.gitignore`, `.vscode/`, install steps)
 - `practices/agent-dir.md`: before a shell command that searches or writes under `.agent/`

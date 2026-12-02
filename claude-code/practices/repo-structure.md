@@ -11,7 +11,7 @@ build/                         every generated file, ignored by its own .gitigno
 doc/user/*.md                  using the project
 doc/maintainer/*.md            working on the project
 doc/maintainer/references.md   related repositories and more
-doc/maintainer/ownership.md    who holds each role, opt-in: see practices/ownership.md
+doc/maintainer/governance.md   agent authority in each domain, opt-in: see practices/governance.md
 .vscode/extensions.json        recommended editor extensions
 .agent/AGENTS.md               agent instructions, untracked
 ```

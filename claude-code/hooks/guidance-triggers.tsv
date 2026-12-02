@@ -18,4 +18,4 @@ Write,Edit	(^|/)(agents|claude)\.md$	-	practices/agent-dir.md
 Read,Glob,Grep,Write,Edit	(^|/)\.agent/doc/agenda(\.md$|/)	-	practices/agenda.md
 Read,Glob,Grep,Write,Edit	(^|/)\.agent/reports(/|$)	-	practices/reports.md
 Read,Glob,Grep,Write,Edit	(^|/)\.agent/git(/|$)	-	practices/scratch-clones.md
-Write,Edit	(^|/)doc/maintainer/ownership\.md$	-	practices/ownership.md
+Write,Edit	(^|/)(doc/maintainer|\.agent)/governance\.md$	-	practices/governance.md,practices/governance/template.md

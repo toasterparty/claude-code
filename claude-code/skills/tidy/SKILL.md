@@ -1,6 +1,6 @@
 ---
 name: tidy
-description: Tidy the current repository's .agent/ directory into the standard inbox/outbox/reports/scripts/doc layout - scaffold the dirs, migrate legacy ones including the old .claude/ layout and CLAUDE.md project memory, archive finished work, drop agenda items already addressed and bring the rest to the item format, purge regenerable junk, repair the indexes.
+description: Tidy the current repository's .agent/ directory into the standard inbox/outbox/reports/scripts/doc layout - scaffold the dirs, migrate legacy ones including the old .claude/ layout and CLAUDE.md project memory, archive finished work, drop agenda items already addressed and bring the rest to the item format, purge regenerable junk, repair the indexes, and point the tracked AGENTS.md at docs such as governance that other developers' agents must read.
 disable-model-invocation: true
 ---
 
@@ -57,5 +57,12 @@ Files already committed stay tracked until the user untracks them. Never touch t
 ## 8. Project memory
 Update project memory to match the tidied directory and cut its bloat: stale paths, rules the user CLAUDE.md already carries, prose that restates itself.
 
+## 9. Shared instructions
+Other developers' agents load only the repo's tracked instruction files, never this configuration or its hooks, so a tracked doc that sets rules for working here reaches them only through a reference there. Check the tracked root `AGENTS.md`, or a tracked root `CLAUDE.md` that step 2 kept, for a line naming each such doc and when to read it, in the form `Docs` in `practices/repo-structure.md` gives:
+- `doc/maintainer/governance.md`, always where it exists, with the exact line `practices/governance.md` gives under `Writing the doc`. Read that file first
+- Any other tracked doc an outside agent must follow to work correctly, such as `doc/maintainer/references.md` or a contributing guide
+
+Add each missing line and leave the rest of the file as it is. Where the repo tracks neither file but has a governance doc, note that during the survey and put creating a root `AGENTS.md` with the governance line into step 3's questionnaire, recommended, because whether a repo tracks one is the user's call alone. With nobody to answer, create nothing and name the gap in the report.
+
 ## Report
-Report in a couple of lines. Give the files moved, deleted, and generalized in counts, and the agenda in counts as `Chat reports` in `practices/agenda.md` describes. Name each new step 5 script, leaving when to use it to `scripts/index.md`, and each file left in place because its fate was unclear. Suggest `/triage` where step 4a found an untriaged inbox asset.
+Report in a couple of lines. Give the files moved, deleted, and generalized in counts, and the agenda in counts as `Chat reports` in `practices/agenda.md` describes. Name each new step 5 script, leaving when to use it to `scripts/index.md`, each file left in place because its fate was unclear, and each reference step 9 added or could not add. Suggest `/triage` where step 4a found an untriaged inbox asset.

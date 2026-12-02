@@ -8,6 +8,7 @@
 - `reports/`: yours - one report per skill run that writes one, archived under `reports/_archive/` once nothing in it is open, as `practices/reports.md` describes
 - `scripts/`: yours - reusable, argument-driven executables, nothing task-specific. Whatever a script reads or writes goes in `scripts/data/<script-name>/`
 - `doc/`: yours - knowledge that outlives the task that produced it, and the agenda that `practices/agenda.md` describes
+- `governance.md`: the user's - their personal governance doc, which overrides rows of the tracked one, as `practices/governance.md` describes
 - `git/`: yours - scratch clones, as `practices/scratch-clones.md` describes. Clone here to read another branch or PR without touching the user's checkout, to read a related repository such as the client of the server you are working on, or to build an artifact from a tree other than the working one, such as comparing an object file built at HEAD against the dirty tree's
 
 `scripts/` and `doc/` each keep an `index.md`, one bullet per entry: its path relative to the index in inline code, then when an agent would need to read it, never a summary of what it contains. `scripts/data/` and the agenda are not indexed. The session-start hook loads `doc/index.md`, and `CLAUDE.md` says when to read `scripts/index.md`.

@@ -111,13 +111,13 @@ Raise rather than make, however good:
 - A risky restructure of load-bearing code
 - Work too large for this pass
 
-Except an agent-owned decision: one the project's ownership doc or instructions give to the agent, as `practices/decisions.md` defines it, such as a tuning constant or a layout choice. Make that call yourself in every mode, implement it unless it is a risky restructure or too large, and list it under the report's `Decided by the agent`, because raising it hands the user a decision they delegated.
+Except an agent-owned decision: one the project's governance doc or instructions give to the agent, as `practices/decisions.md` defines it, such as a tuning constant or a layout choice. Make that call yourself in every mode, because raising it hands the user a decision they delegated. Implement it unless it is a risky restructure or too large, and list it under the report's `Decided by the agent`, unless its domain's authority is `Autonomous`.
 
 ## 6. Review
 
 Open agenda items that link an earlier refine report and fall in scope join the raised items, read from that report by their ID. Check each against the current code first, locating it by its description since line numbers drift. An item already addressed, or whose code is gone, closes as resolved instead of being raised again.
 
-Walk the user through every raised item in one questionnaire, one question per item, bugs and other behavior changes first. Each question explains in plain terms what the code does and why, what is wrong, and the risk. Leave out an item in a role the project's ownership doc gives to another person or to a model above your own: it goes under `Needs your review`, and Step 8 routes it as `practices/ownership.md` says, because the user does not hold that decision.
+Walk the user through every raised item in one questionnaire, one question per item, bugs and other behavior changes first. Each question explains in plain terms what the code does and why, what is wrong, and the risk. Leave out an item in a domain the project's governance doc sets to `None`: it goes under `Needs your review`, and Step 8 routes it as `practices/governance.md` says, because no agent works in that domain.
 
 Options are the item's alternatives, each stating what it changes. Mark one `(Recommended)` and list it first only where it is strongly advisable over the rest, giving the reason, because a mark on a close call steers the user away from a judgment that is theirs. Where there is no real alternative, offer a single `Implement`. Offer no option to skip or drop an item, since the questionnaire's `defer` and `drop` answers already do both. Show a short before/after where the choice is between code shapes.
 
@@ -139,7 +139,7 @@ Then audit every prose file this session wrote against the writing standards.
 
 ## 8. Report
 
-Close the run as `Closing a run` in `practices/reports.md` describes. The items it opens are one for each item in `Needs your review`, tagged `User Decision` where it offers the user a choice, or as `practices/ownership.md` routes a role the user does not hold, plus one untagged review item, as `practices/agenda.md` describes, for each of `Decided by the agent` and `Taste proposals` that is not empty, except a `Decided by the agent` an orchestrator collects, as Step 6 says. The items it removes are every earlier item this pass closed, as resolved when implemented or found addressed and as dropped on `drop`, and any item asking for this scope to be refined. Where the scope is a list of paths, the report's `result` is the `scope-hash.sh` output for them, taken now that the last edit to the scope has landed.
+Close the run as `Closing a run` in `practices/reports.md` describes. The items it opens are one for each item in `Needs your review`, tagged `User Decision` where it offers the user a choice, or as `practices/governance.md` routes a `None` domain, plus one untagged review item, as `practices/agenda.md` describes, for each of `Decided by the agent` and `Taste proposals` that is not empty, except a `Decided by the agent` an orchestrator collects, as Step 6 says. The items it removes are every earlier item this pass closed, as resolved when implemented or found addressed and as dropped on `drop`, and any item asking for this scope to be refined. Where the scope is a list of paths, the report's `result` is the `scope-hash.sh` output for them, taken now that the last edit to the scope has landed.
 
 The body after the front matter is a terse log of fragments, one line per item, no restating the diff. Keep the headings verbatim and in this order, omitting a section only when it is empty. Give options only where two or more real ones exist, and a `Recommendation` line only where Step 6 would mark one `(Recommended)`.
 
