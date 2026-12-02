@@ -13,6 +13,8 @@ Authority levels:
 
 Review, the check of a finished change before it ships, is a domain of its own: the Review row sets it, whatever authority the change's own domain holds.
 
+Governance, this document and the instructions the repository gives agents, holds at most **Supervised** authority. No row, default, or other document raises it, because an agent that could change these files on its own could grant itself any authority.
+
 Default authority level, for a domain with no row or a blank cell: **Supervised**
 
 A change ships when `<DEFINE HERE>`.
@@ -22,6 +24,7 @@ A change ships when `<DEFINE HERE>`.
 | Domain | Agent Authority | Description |
 | --- | --- | --- |
 | Project | | What the project is for, its scope, and its license |
+| Governance | Supervised | This document, and the instructions the repository gives agents, such as an `AGENTS.md` |
 | Architecture | | Structure across components, the interfaces between them, and the tech stack: languages, frameworks, and runtime dependencies |
 | Design | | Behavior a user, client, or operator observes: a public interface, a format, a message, a log line or telemetry an operator reads |
 | Documentation | | What the README and the docs under `doc/` say, and how they are laid out |
