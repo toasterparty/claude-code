@@ -3,19 +3,20 @@ This document defines how much authority agentic LLM agents (i.e. AI) hold in ea
 
 A decision that spans domains takes the least authority among them, and a row for one component or repository overrides the general row. Where it is unclear which domain a decision falls in, it takes the least authority among the candidates, and the agent raises the ambiguity when it reports its work done, so this document can be clarified.
 
+Governance, meaning this document and the instructions the repository gives agents, holds at most **Supervised** authority. No row, default, or other document raises it, because an agent that could change these files on its own could grant itself any authority.
+
 ## Definitions
 
-Authority levels:
-- **None** - Humans are responsible for all judgments and tasks in the domain. An agent asked to do such a task does not do it: it gives the human the exact command to run themselves, or a non-destructive diff, draft, or actionable steps to follow.
-- **Supervised** - Humans are responsible for all judgments. Agents may execute a well-scoped plan or make suggestions, but always halt at the first unknown they meet and hand it to a human. An unknown is any choice the approved intent leaves open, even between equally good options, and halting stops only the work that depends on it. Every change is approved before it *exists*, though approving its intent is enough: an agent told to "make the function return false if any of its parameters is null" or to "refactor the boilerplate the functions in this file share" may carry it out without showing a human the result first.
-- **Delegated** - Humans are responsible for judgment, but agents may settle open decisions themselves during execution.
-- **Autonomous** - Agents may make judgments without consulting anyone, and have full discretion over how the domain's tasks are done.
+| Level | What an agent may do |
+| --- | --- |
+| **None** | Humans make every judgment and do every task in the domain. An agent asked for such a task does not do it. It gives the human the exact command to run, or a non-destructive diff, draft, or steps to follow. |
+| **Supervised** | Humans make every judgment. An agent may carry out a well-scoped plan or offer suggestions, but it halts at the first unknown it meets and hands that to a human. An unknown is any choice the approved intent leaves open, even between equally good options, and halting stops only the work that depends on it. A human approves every change before it *exists*, though approving its intent is enough. An agent told to "make the function return false if any of its parameters is null" or to "refactor the boilerplate the functions in this file share" may carry it out without showing a human the result first. |
+| **Delegated** | Humans own the judgment, but an agent may settle open decisions itself during execution. |
+| **Autonomous** | An agent may make judgments without consulting anyone, and has full discretion over how the domain's tasks are done. |
 
-Review, the check of a finished change before it ships, is a domain of its own: the Review row sets it, whatever authority the change's own domain holds.
+Review, the check of a finished change before it ships, is a domain of its own. The Review row sets its authority, whatever the change's own domain holds.
 
-Governance, this document and the instructions the repository gives agents, holds at most **Supervised** authority. No row, default, or other document raises it, because an agent that could change these files on its own could grant itself any authority.
-
-Default authority level, for a domain with no row or a blank cell: **Supervised**
+The default authority level, for a domain with no row or a blank cell, is **Supervised**.
 
 A change ships when `<DEFINE HERE>`.
 
