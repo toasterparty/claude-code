@@ -3,8 +3,8 @@
 # POLL_TIMEOUT_S `claude -p /usage` call off the tool call. Refreshes the usage cache when a poll is due,
 # as in a headless run, which has no status line to keep it fresh, and prunes stale session directories.
 # A script apart from session-reserve.sh, so it never parses its input, which costs every tool call 90 ms
-# under Windows PowerShell. It runs after edits too, so a headless session that mostly edits still keeps
-# the cache fresh.
+# under Windows PowerShell. It runs after every tool, reads and edits included, so a session that mostly
+# reads or edits still keeps the cache fresh.
 #
 # Every change here is mirrored in session-reserve-poll.ps1, and test/run-session-reserve-tests.* assert both.
 set -euo pipefail

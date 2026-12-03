@@ -101,6 +101,10 @@ check 1 "$(poll_count)" 'a stale cache polls once, and the poll holds off the ne
 check '1796079600 27 1796092200' "$(load_line "$state/usage")" 'a poll caches the Current session line'
 check 1796079600 "$(load_line "$state/polled_at")" 'a poll records when it ran'
 check 0 "$([[ -e $state/poll.lock ]] && echo 1 || echo 0)" 'a poll gives its lock back'
+log_count() {
+    if [[ -f $1/log ]]; then grep -c -- "$2" "$1/log" || true; else echo 0; fi
+}
+check 1 "$(log_count "$state" ' usage poll 1796079600 27 1796092200$')" 'a poll that moves the percentage logs its reading'
 
 state="$FIXTURE_DIR/locked"
 mkdir -p "$state"
@@ -139,6 +143,14 @@ mkdir -p "$state"
 echo '1796079000 30 1796092200' > "$state/usage"
 refresh_usage "$state" 1796079600
 check '1796079600 30 1796092200' "$(load_line "$state/usage")" 'a poll reading lower than the cache in its window keeps the cache'
+check 0 "$(log_count "$state" ' usage ')" 'a reading that leaves the percentage and reset as they were is not logged'
+
+state="$FIXTURE_DIR/log-rotation"
+mkdir -p "$state"
+head -c 100001 /dev/zero | tr '\0' x > "$state/log"
+save_log_entry "$state" 'notice s1 main reserve'
+check 1 "$(wc -l < "$state/log" | tr -d ' ')" 'a log past its size limit starts a new file'
+check 1 "$([[ -s $state/log.old ]] && echo 1 || echo 0)" 'the full log is kept as log.old'
 
 # Prints the names of the session directories under a state directory.
 session_names() {
@@ -230,6 +242,19 @@ check '' "$(hook_context "$(prompt s1 'and another thing')")" 'end to end: a pro
 echo "$((now - 1))" > "$state/sessions/s1/exempt"
 check "$reserve_notice" "$(hook_context "$(tool_call s1)")" 'end to end: once the exemption ends, a window past the threshold pauses the session again'
 
+check 2 "$(log_count "$state" ' notice s1 main reserve$')" 'end to end: each notice is logged with its session, agent, and pause'
+check 1 "$(log_count "$state" ' consent s1 reserve$')" 'end to end: a consent is logged'
+
+# The early warning is told once, is no pause a prompt can lift, and gives way to the reserve notice.
+early_notice="Session reserve: this account has used 85% of its 5-hour usage window, which resets in 60 minutes. The last 10% stays free for the user's own tasks, so start no new subagents or large tasks, finish the unit of work you are on, and expect a wrap-up notice at 90%."
+echo "$now 85 $resets_at" > "$state/usage"
+check "$early_notice" "$(hook_context "$(tool_call s10)")" 'end to end: at the early warning a tool call hears it'
+check '' "$(hook_context "$(tool_call s10)")" 'end to end: the session hears the early warning once'
+check '' "$(hook_context "$(prompt s10 'carry on')")" 'end to end: a prompt does not lift the early warning'
+check '' "$(load_line "$state/sessions/s10/exempt")" 'end to end: a prompt does not exempt a session from the reserve to come'
+echo "$now 92 $resets_at" > "$state/usage"
+check "$reserve_notice" "$(hook_context "$(tool_call s10)")" 'end to end: the reserve notice follows the early warning'
+
 # A batch of read-only Bash calls runs at once, so the hooks of several calls by one agent may each
 # find its marker absent.
 for i in 1 2 3 4 5 6 7 8; do
@@ -312,6 +337,7 @@ check 'args=--model haiku --settings {"disableAllHooks":true} --no-session-persi
     "$(cat "$FIXTURE_DIR/claude.log")" 'refresh: a stale cache runs claude once, with no hooks or saved transcript, keeping only CLAUDE_CONFIG_DIR'
 read -r _ cached_pct _ < "$state/usage"
 check 27 "$cached_pct" 'refresh: the report lands in the cache'
+check 1 "$(log_count "$state" ' usage poll [0-9]* 27 [0-9]*$')" 'refresh: the reading is logged with its source'
 check 0 "$([[ -e $state/sessions/stale ]] && echo 1 || echo 0)" 'refresh: prunes a stale session directory'
 check 1 "$([[ -e $state/sessions/s1 ]] && echo 1 || echo 0)" 'refresh: keeps a live session directory'
 

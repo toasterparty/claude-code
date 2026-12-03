@@ -97,6 +97,13 @@ try {
     Test-Case "1796079600 27 $localResetsAt" (Get-FileLine (Join-Path $state 'usage')) 'a poll caches the Current session line'
     Test-Case 1796079600 (Get-FileLine (Join-Path $state 'polled_at')) 'a poll records when it ran'
     Test-Case $false (Test-Path (Join-Path $state 'poll.lock')) 'a poll gives its lock back'
+    # Counts the lines of a state directory's log that match a pattern.
+    function Get-LogCount($stateDir, $pattern) {
+        $log = Join-Path $stateDir 'log'
+        if (-not (Test-Path $log)) { return 0 }
+        return @(Get-Content -LiteralPath $log | Where-Object { $_ -cmatch $pattern }).Count
+    }
+    Test-Case 1 (Get-LogCount $state ' usage poll 1796079600 27 \d+$') 'a poll that moves the percentage logs its reading'
 
     $state = Join-Path $fixtureDir 'locked'
     Write-StateLine (Join-Path $state 'poll.lock') 1796079590
@@ -132,6 +139,14 @@ try {
     Write-StateLine (Join-Path $state 'usage') "1796079000 30 $localResetsAt"
     Update-UsageCache $state 1796079600
     Test-Case "1796079600 30 $localResetsAt" (Get-FileLine (Join-Path $state 'usage')) 'a poll reading lower than the cache in its window keeps the cache'
+    Test-Case 0 (Get-LogCount $state ' usage ') 'a reading that leaves the percentage and reset as they were is not logged'
+
+    $state = Join-Path $fixtureDir 'log-rotation'
+    [void][System.IO.Directory]::CreateDirectory($state)
+    [System.IO.File]::WriteAllText((Join-Path $state 'log'), ('x' * 100001))
+    Save-LogEntry $state 'notice s1 main reserve'
+    Test-Case 1 (Get-LogCount $state ' notice s1 main reserve$') 'a log past its size limit starts a new file'
+    Test-Case 100001 ([System.IO.FileInfo]::new((Join-Path $state 'log.old')).Length) 'the full log is kept as log.old'
 
     # Returns the names of the session directories under a state directory.
     function Get-SessionNames($stateDir) {
@@ -228,6 +243,19 @@ try {
     Write-StateLine (Join-Path $sessions 's1\exempt') ($now - 1)
     Test-Case $reserveNotice (Get-HookContext (New-ToolCall 's1')) 'end to end: once the exemption ends, a window past the threshold pauses the session again'
 
+    Test-Case 2 (Get-LogCount $state ' notice s1 main reserve$') 'end to end: each notice is logged with its session, agent, and pause'
+    Test-Case 1 (Get-LogCount $state ' consent s1 reserve$') 'end to end: a consent is logged'
+
+    # The early warning is told once, is no pause a prompt can lift, and gives way to the reserve notice.
+    $earlyNotice = "Session reserve: this account has used 85% of its 5-hour usage window, which resets in 60 minutes. The last 10% stays free for the user's own tasks, so start no new subagents or large tasks, finish the unit of work you are on, and expect a wrap-up notice at 90%."
+    Write-StateLine (Join-Path $state 'usage') "$now 85 $resetsAt"
+    Test-Case $earlyNotice (Get-HookContext (New-ToolCall 's10')) 'end to end: at the early warning a tool call hears it'
+    Test-Case '' (Get-HookContext (New-ToolCall 's10')) 'end to end: the session hears the early warning once'
+    Test-Case '' (Get-HookContext (New-Prompt 's10' 'carry on')) 'end to end: a prompt does not lift the early warning'
+    Test-Case $false (Test-Path (Join-Path $sessions 's10\exempt')) 'end to end: a prompt does not exempt a session from the reserve to come'
+    Write-StateLine (Join-Path $state 'usage') "$now 92 $resetsAt"
+    Test-Case $reserveNotice (Get-HookContext (New-ToolCall 's10')) 'end to end: the reserve notice follows the early warning'
+
     # A batch of read-only Bash calls runs at once, so the hooks of several calls by one agent may each
     # find its marker absent. Started by hand rather than through Invoke-Hook, which waits for each.
     $calls = foreach ($i in 1..8) {
@@ -287,6 +315,7 @@ try {
     Test-Case 'args=--model haiku --settings "{\"disableAllHooks\":true}" --no-session-persistence -p /usage session= config=C:\fixture\home' `
         ((Get-Content -LiteralPath $claudeLog) -join "`n") 'refresh: a stale cache runs claude once, with no hooks or saved transcript, keeping only CLAUDE_CONFIG_DIR'
     Test-Case 27 (Split-UsageLine (Get-FileLine (Join-Path $state 'usage'))).Pct 'refresh: the report lands in the cache'
+    Test-Case 1 (Get-LogCount $state ' usage poll \d+ 27 \d+$') 'refresh: the reading is logged with its source'
     Test-Case $false (Test-Path (Join-Path $sessions 'stale')) 'refresh: prunes a stale session directory'
     Test-Case $true (Test-Path (Join-Path $sessions 's1')) 'refresh: keeps a live session directory'
 }

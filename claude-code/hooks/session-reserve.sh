@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Session reserve hook (Linux/MacOS): keeps the last 10% of the account's 5-hour usage window free for
-# the user's own tasks. Once the window is 90% used, every session and subagent is told once to save its
-# progress, start a timer for the reset, and end its turn. It is a notice only and never blocks a call.
+# the user's own tasks. Once the window is 80% used, every session and subagent is told once to start no
+# new subagents or large tasks. Once it is 90% used, each is told once to save its progress, start a timer
+# for the reset, and end its turn. Both are notices only and never block a call.
 # A prompt the user types into a paused session lifts the pause until the window resets, since by taking
 # part the user consents. /hibernate (skills/hibernate/) pauses or resumes a session by hand.
 #
@@ -17,6 +18,10 @@
 #                                  Within one window the highest reading stands
 #   polled_at, poll.lock           when the refresh last ran claude, and the lock held while it runs
 #   pruned_at                      when the poll last pruned sessions/
+#   log, log.old                   "<epoch> usage <source> <usage line>" when a reading moves the
+#                                  percentage or the reset, "<epoch> notice <session> <agent> <pause>" when
+#                                  an agent is told, "<epoch> consent <session> <pause>" when a prompt
+#                                  lifts a pause. log becomes log.old past LOG_MAX_BYTES
 #   sessions/<id>/hibernate        "<until>" or "prompt", from /hibernate
 #   sessions/<id>/exempt           "<until>": no reserve pause before then
 #   sessions/<id>/<agent>.notice   the pause <agent>, "main" or an agent_id, was last told of
@@ -28,9 +33,14 @@
 RESERVE_STATE_DIR="$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )/.." &> /dev/null && pwd )/session-reserve"
 
 THRESHOLD_PCT=90
-CACHE_FRESH_S=300
+EARLY_WARNING_PCT=80
+# Usage grows about a point a minute under several busy sessions, so a reading in this range is refreshed
+# every FAST_POLL_INTERVAL_S, where a 5-minute poll lets the window overshoot the threshold by 5 points.
+FAST_POLL_PCT=75
 POLL_INTERVAL_S=300
+FAST_POLL_INTERVAL_S=60
 NO_LIMIT_RECHECK_S=3600
+LOG_MAX_BYTES=100000
 POLL_TIMEOUT_S=60
 LOCK_STALE_S=120
 WAKE_MARGIN_S=60
@@ -50,6 +60,7 @@ TASK_NOTIFICATION_PATTERN='^[[:space:]]*<task-notification>'
 HIBERNATE_COMMAND_PATTERN='^[[:space:]]*/hibernate([[:space:]]|$)'
 USAGE_REPORT_PATTERN='^Current session: ([0-9]+)% used.* resets ([A-Z][a-z]{2}) ([0-9]{1,2}), ([0-9]{1,2})(:([0-9]{2}))?(am|pm)'
 
+EARLY_NOTICE="Session reserve: this account has used %s%% of its 5-hour usage window, which resets in %s minutes. The last 10%% stays free for the user's own tasks, so start no new subagents or large tasks, finish the unit of work you are on, and expect a wrap-up notice at ${THRESHOLD_PCT}%%."
 RESERVE_REASON="Session reserve: this account has used %s%% of its 5-hour usage window, so the rest stays free for the user's own tasks until the window resets in %s minutes."
 HIBERNATE_TIMED_REASON='Hibernate: the user paused this session, its subagents included, for %s more minutes.'
 HIBERNATE_PROMPT_REASON='Hibernate: the user paused this session, its subagents included, until their next prompt.'
@@ -67,9 +78,10 @@ load_line() {
 }
 
 # Prints the pause a session is in at now: "hibernate <until>" or "hibernate prompt" while /hibernate
-# holds it, "reserve" while the usage window is at or past the threshold and no exemption holds, or
-# nothing. A reading at or past the threshold holds however old it is, since usage only grows within a
-# window. hibernate, exempt, and usage are the contents of those state files, empty where absent.
+# holds it, "reserve" while the usage window is at or past the threshold and no exemption holds, "early"
+# while it is at or past the early warning but short of the threshold, or nothing. A reading at or past a
+# line holds however old it is, since usage only grows within a window. hibernate, exempt, and usage are
+# the contents of those state files, empty where absent.
 calc_pause() {
     local now="$1" hibernate="$2" exempt="$3" usage="$4" pct resets_at
     if [[ $hibernate == prompt ]] || { [[ $hibernate =~ $EPOCH_PATTERN ]] && ((now < hibernate)); }; then
@@ -80,8 +92,11 @@ calc_pause() {
         return
     fi
     read -r _ pct resets_at <<< "$usage"
-    if [[ $pct =~ $EPOCH_PATTERN && $resets_at =~ $EPOCH_PATTERN ]] && ((pct >= THRESHOLD_PCT && now < resets_at)); then
+    [[ $pct =~ $EPOCH_PATTERN && $resets_at =~ $EPOCH_PATTERN ]] && ((now < resets_at)) || return 0
+    if ((pct >= THRESHOLD_PCT)); then
         printf reserve
+    elif ((pct >= EARLY_WARNING_PCT)); then
+        printf early
     fi
 }
 
@@ -96,10 +111,11 @@ calc_window_end() {
 
 # Prints resume when a prompt lifts its session's pause, else skip. Only a person typing consents: a
 # headless run's prompt comes from whatever launched it, a <task-notification> from a finished
-# background task, and a /hibernate command sets the pause itself.
+# background task, and a /hibernate command sets the pause itself. The early warning is no pause, so a
+# prompt neither lifts it nor exempts the session from the reserve to come.
 calc_consent() {
     local pause="$1" is_headless="$2" prompt="$3"
-    if [[ -z $pause || $is_headless -eq 1 || $prompt =~ $TASK_NOTIFICATION_PATTERN || $prompt =~ $HIBERNATE_COMMAND_PATTERN ]]; then
+    if [[ -z $pause || $pause == early || $is_headless -eq 1 || $prompt =~ $TASK_NOTIFICATION_PATTERN || $prompt =~ $HIBERNATE_COMMAND_PATTERN ]]; then
         printf skip
         return
     fi
@@ -115,6 +131,11 @@ calc_minutes_until() {
 calc_notice() {
     local pause="$1" now="$2" usage="$3" pct resets_at until
     case $pause in
+        early)
+            read -r _ pct resets_at <<< "$usage"
+            printf "$EARLY_NOTICE" "$pct" "$(calc_minutes_until "$now" "$resets_at")"
+            return
+            ;;
         reserve)
             read -r _ pct resets_at <<< "$usage"
             printf "$RESERVE_REASON"'\n' "$pct" "$(calc_minutes_until "$now" "$resets_at")"
@@ -175,14 +196,33 @@ calc_merged_usage() {
     printf '%s' "$merged"
 }
 
+# Appends "<epoch> <entry>" to the state directory's log, which answers after the fact how late a pause
+# came. The log is best effort and never fails its caller. A log past LOG_MAX_BYTES becomes log.old.
+save_log_entry() {
+    local state_dir="$1" entry="$2" log="$1/log"
+    {
+        mkdir -p "$state_dir"
+        if [[ -f $log ]] && (($(wc -c < "$log") > LOG_MAX_BYTES)); then
+            mv -f "$log" "$log.old"
+        fi
+        printf '%s %s\n' "$(date +%s)" "$entry" >> "$log"
+    } 2>/dev/null || true
+}
+
 # Merges a reading into the usage cache and replaces the file in one rename, so a reader never sees half
-# a line. A writer racing another may still lose the higher reading, which costs one repeated notice.
+# a line. A writer racing another may still lose the higher reading, which costs one repeated notice. A
+# reading that moves the percentage or the reset goes in the log, as "usage <source> <line>", where source
+# is "status-line" or "poll".
 save_usage_cache() {
-    local state_dir="$1" line="$2"
+    local state_dir="$1" line="$2" source="$3" stored merged
     mkdir -p "$state_dir"
-    line="$(calc_merged_usage "$(load_line "$state_dir/usage")" "$line")"
-    printf '%s\n' "$line" > "$state_dir/usage.$$"
+    stored="$(load_line "$state_dir/usage")"
+    merged="$(calc_merged_usage "$stored" "$line")"
+    printf '%s\n' "$merged" > "$state_dir/usage.$$"
     mv -f "$state_dir/usage.$$" "$state_dir/usage"
+    if [[ ${stored#* } != "${merged#* }" ]]; then
+        save_log_entry "$state_dir" "usage $source $merged"
+    fi
 }
 
 # True when a session directory last changed at modified_at holds nothing that can still matter at now:
@@ -251,11 +291,24 @@ calc_usage_from_report() {
     printf '%s %s' "$pct" "$resets_at"
 }
 
+# Prints the seconds a reading and a poll stay fresh: FAST_POLL_INTERVAL_S while an open window's reading
+# is at or past FAST_POLL_PCT, else POLL_INTERVAL_S.
+calc_poll_interval() {
+    local now="$1" usage="$2" pct resets_at
+    read -r _ pct resets_at <<< "$usage"
+    if [[ $pct =~ $EPOCH_PATTERN && $resets_at =~ $EPOCH_PATTERN ]] && ((pct >= FAST_POLL_PCT && now < resets_at)); then
+        printf '%s' "$FAST_POLL_INTERVAL_S"
+        return
+    fi
+    printf '%s' "$POLL_INTERVAL_S"
+}
+
 # True when the refresh should run claude. A reading at or past the threshold needs no refresh before
 # its reset, since usage only grows.
 is_poll_due() {
-    local now="$1" usage="$2" polled_at="$3" fetched_at pct resets_at
-    if [[ $polled_at =~ $EPOCH_PATTERN ]] && ((now - polled_at < POLL_INTERVAL_S)); then
+    local now="$1" usage="$2" polled_at="$3" fetched_at pct resets_at interval
+    interval="$(calc_poll_interval "$now" "$usage")"
+    if [[ $polled_at =~ $EPOCH_PATTERN ]] && ((now - polled_at < interval)); then
         return 1
     fi
     read -r fetched_at pct resets_at <<< "$usage"
@@ -264,10 +317,10 @@ is_poll_due() {
         ((now - fetched_at >= NO_LIMIT_RECHECK_S))
         return
     fi
-    if [[ -n $(calc_pause "$now" "" "" "$usage") ]]; then
+    if [[ $(calc_pause "$now" "" "" "$usage") == reserve ]]; then
         return 1
     fi
-    ((now - fetched_at >= CACHE_FRESH_S))
+    ((now - fetched_at >= interval))
 }
 
 # Takes the poll lock, a file created only where absent, holding the epoch it was taken at. A lock older
@@ -309,7 +362,7 @@ fetch_usage_report() {
 
 # Runs claude for a /usage report and caches what it shows, when a poll is due and no other process
 # holds the poll lock. A run that times out, fails to start, or prints a Current session line this
-# cannot parse leaves the cache as it was, and the next try waits POLL_INTERVAL_S.
+# cannot parse leaves the cache as it was, and the next try waits calc_poll_interval seconds.
 refresh_usage() {
     local state_dir="$1" now="$2" lock="$1/poll.lock" report usage
     is_poll_due "$now" "$(load_line "$state_dir/usage")" "$(load_line "$state_dir/polled_at")" || return 0
@@ -324,7 +377,7 @@ refresh_usage() {
     if report="$(fetch_usage_report)"; then
         usage="$(calc_usage_from_report "$report" "$now")"
         if [[ -n $usage ]]; then
-            save_usage_cache "$state_dir" "$now $usage"
+            save_usage_cache "$state_dir" "$now $usage" poll
         fi
     fi
     give_poll_lock "$lock"
@@ -364,6 +417,7 @@ main() {
         fi
         [[ $(calc_consent "$pause" "$is_headless" "$prompt") == resume ]] || return 0
         save_resumed "$session_dir" "$(calc_window_end "$now" "$usage")"
+        save_log_entry "$RESERVE_STATE_DIR" "consent $session_id $pause"
         send_context UserPromptSubmit "$CONSENT_CONTEXT"
         return
     fi
@@ -388,6 +442,7 @@ main() {
         mkdir -p "$session_dir"
         save_new_file "$marker" "$pause" || return 0
     fi
+    save_log_entry "$RESERVE_STATE_DIR" "notice $session_id ${agent_id:-main} $pause"
     send_context PreToolUse "$(calc_notice "$pause" "$now" "$usage")"
 }
 

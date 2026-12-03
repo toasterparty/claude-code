@@ -94,7 +94,7 @@ main() {
     used_pct="${used_pct%$'\r'}"
     resets_at="${resets_at%$'\r'}"
     if [[ -n $used_pct && -n $resets_at ]]; then
-        save_usage_cache "$RESERVE_STATE_DIR" "$(date +%s) $used_pct $resets_at" 2>/dev/null || true
+        save_usage_cache "$RESERVE_STATE_DIR" "$(date +%s) $used_pct $resets_at" status-line 2>/dev/null || true
     fi
     [[ -n $dir ]] || return 0
     repo="$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null)" || return 0

@@ -5,8 +5,14 @@
 
 # pause: now, hibernate file, exempt file, usage cache, the session's pause
 pause	1000	-	-	-	-
-pause	1000	-	-	900 89 5000	-
+pause	1000	-	-	900 79 5000	-
+pause	1000	-	-	900 80 5000	early
+pause	1000	-	-	900 89 5000	early
 pause	1000	-	-	900 90 5000	reserve
+# The early warning is exempted, held by a hand pause, and ended by the reset like the reserve
+pause	1000	-	5000	900 85 5000	-
+pause	1000	prompt	-	900 85 5000	hibernate prompt
+pause	5000	-	-	900 85 5000	-
 # A reading at or past the threshold holds however old it is, since usage only grows within a window
 pause	1000	-	-	10 95 5000	reserve
 # Once the window resets, its reading no longer pauses
@@ -26,8 +32,9 @@ pause	1500	1500	-	900 95 5000	reserve
 consent	reserve	0	Fix the failing test	resume
 consent	hibernate prompt	0	Fix the failing test	resume
 consent	hibernate 1500	0	carry on	resume
-# A prompt to a session that is not paused changes nothing
+# A prompt to a session that is not paused changes nothing, and the early warning is no pause
 consent	-	0	Fix the failing test	skip
+consent	early	0	Fix the failing test	skip
 # A headless run's prompt comes from whatever launched it
 consent	reserve	1	Fix the failing test	skip
 # A finished background task or subagent reports back as a prompt
@@ -50,6 +57,16 @@ poll	1000	700 50 5000	700	due
 # Nothing is learned from a reading at or past the threshold before its reset
 poll	1000	100 95 5000	-	skip
 poll	5000	100 95 5000	-	due
+# From 75% a reading and a poll stay fresh for a minute, below it for 5 minutes
+poll	1000	900 76 5000	-	due
+poll	1000	960 76 5000	-	skip
+poll	1000	900 74 5000	-	skip
+poll	1000	900 76 5000	950	skip
+poll	1000	900 76 5000	930	due
+# The early warning still polls, since only the reserve ends the need
+poll	1000	900 85 5000	-	due
+# Once the window resets, its reading no longer polls fast
+poll	5100	5000 76 5000	-	skip
 # An account without a limit is rechecked hourly, not every interval
 poll	1000	100 none	-	skip
 poll	3700	100 none	-	due

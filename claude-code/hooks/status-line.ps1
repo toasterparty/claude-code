@@ -77,7 +77,7 @@ function Save-StatusUsage($request) {
     # Dot-sourced here, since at script scope its -LibraryOnly would bind over this script's own.
     . ([System.IO.Path]::Combine($PSScriptRoot, 'session-reserve.ps1')) -LibraryOnly
     $now = [System.DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
-    Save-UsageCache $ReserveStateDir ('{0} {1} {2}' -f $now, [math]::Floor($usedPct), [math]::Floor($resetsAt))
+    Save-UsageCache $ReserveStateDir ('{0} {1} {2}' -f $now, [math]::Floor($usedPct), [math]::Floor($resetsAt)) 'status-line'
 }
 
 function Invoke-StatusLine {

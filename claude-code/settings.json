@@ -124,7 +124,6 @@
         ]
       },
       {
-        "matcher": "^(?!(Read|Glob|Grep|TodoWrite)$).*",
         "hooks": [
           {
             "type": "command",

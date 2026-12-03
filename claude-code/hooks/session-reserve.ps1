@@ -1,6 +1,7 @@
 # Session reserve hook (Windows): keeps the last 10% of the account's 5-hour usage window free for the
-# user's own tasks. Once the window is 90% used, every session and subagent is told once to save its
-# progress, start a timer for the reset, and end its turn. It is a notice only and never blocks a call.
+# user's own tasks. Once the window is 80% used, every session and subagent is told once to start no new
+# subagents or large tasks. Once it is 90% used, each is told once to save its progress, start a timer for
+# the reset, and end its turn. Both are notices only and never block a call.
 # A prompt the user types into a paused session lifts the pause until the window resets, since by taking
 # part the user consents. /hibernate (skills/hibernate/) pauses or resumes a session by hand.
 #
@@ -16,6 +17,10 @@
 #                                  Within one window the highest reading stands
 #   polled_at, poll.lock           when the refresh last ran claude, and the lock held while it runs
 #   pruned_at                      when the poll last pruned sessions\
+#   log, log.old                   "<epoch> usage <source> <usage line>" when a reading moves the
+#                                  percentage or the reset, "<epoch> notice <session> <agent> <pause>" when
+#                                  an agent is told, "<epoch> consent <session> <pause>" when a prompt
+#                                  lifts a pause. log becomes log.old past $LogMaxBytes
 #   sessions\<id>\hibernate        "<until>" or "prompt", from /hibernate
 #   sessions\<id>\exempt           "<until>": no reserve pause before then
 #   sessions\<id>\<agent>.notice   the pause <agent>, "main" or an agent_id, was last told of
@@ -33,9 +38,14 @@ $ErrorActionPreference = 'Stop'
 $ReserveStateDir = [System.IO.Path]::Combine([System.IO.Path]::GetDirectoryName($PSScriptRoot), 'session-reserve')
 
 $ThresholdPct = 90
-$CacheFreshS = 300
+$EarlyWarningPct = 80
+# Usage grows about a point a minute under several busy sessions, so a reading in this range is refreshed
+# every $FastPollIntervalS, where a 5-minute poll lets the window overshoot the threshold by 5 points.
+$FastPollPct = 75
 $PollIntervalS = 300
+$FastPollIntervalS = 60
 $NoLimitRecheckS = 3600
+$LogMaxBytes = 100000
 $PollTimeoutS = 60
 $LockStaleS = 120
 $WakeMarginS = 60
@@ -54,6 +64,7 @@ $TaskNotificationPattern = '^\s*<task-notification>'
 $HibernateCommandPattern = '^\s*/hibernate(\s|$)'
 $UsageReportPattern = '^Current session: ([0-9]+)% used.* resets ([A-Z][a-z]{2}) ([0-9]{1,2}), ([0-9]{1,2})(:([0-9]{2}))?(am|pm)'
 
+$EarlyNotice = "Session reserve: this account has used {0}% of its 5-hour usage window, which resets in {1} minutes. The last 10% stays free for the user's own tasks, so start no new subagents or large tasks, finish the unit of work you are on, and expect a wrap-up notice at $ThresholdPct%."
 $ReserveReason = "Session reserve: this account has used {0}% of its 5-hour usage window, so the rest stays free for the user's own tasks until the window resets in {1} minutes."
 $HibernateTimedReason = 'Hibernate: the user paused this session, its subagents included, for {0} more minutes.'
 $HibernatePromptReason = 'Hibernate: the user paused this session, its subagents included, until their next prompt.'
@@ -84,19 +95,21 @@ function Split-UsageLine([string]$usage) {
 }
 
 # Returns the pause a session is in at now: "hibernate <until>" or "hibernate prompt" while /hibernate
-# holds it, "reserve" while the usage window is at or past the threshold and no exemption holds, or ''.
-# A reading at or past the threshold holds however old it is, since usage only grows within a window.
-# hibernate, exempt, and usage are the contents of those state files, '' where absent.
+# holds it, "reserve" while the usage window is at or past the threshold and no exemption holds, "early"
+# while it is at or past the early warning but short of the threshold, or ''. A reading at or past a line
+# holds however old it is, since usage only grows within a window. hibernate, exempt, and usage are the
+# contents of those state files, '' where absent.
 function Get-Pause([long]$now, [string]$hibernate, [string]$exempt, [string]$usage) {
     if ($hibernate -ceq 'prompt' -or ($hibernate -cmatch $EpochPattern -and $now -lt [long]$hibernate)) {
         return "hibernate $hibernate"
     }
     if ($exempt -cmatch $EpochPattern -and $now -lt [long]$exempt) { return '' }
     $fields = Split-UsageLine $usage
-    if ($fields.Pct -cmatch $EpochPattern -and $fields.ResetsAt -cmatch $EpochPattern -and
-        [long]$fields.Pct -ge $ThresholdPct -and $now -lt [long]$fields.ResetsAt) {
-        return 'reserve'
+    if ($fields.Pct -cnotmatch $EpochPattern -or $fields.ResetsAt -cnotmatch $EpochPattern -or $now -ge [long]$fields.ResetsAt) {
+        return ''
     }
+    if ([long]$fields.Pct -ge $ThresholdPct) { return 'reserve' }
+    if ([long]$fields.Pct -ge $EarlyWarningPct) { return 'early' }
     return ''
 }
 
@@ -111,9 +124,10 @@ function Get-WindowEnd([long]$now, [string]$usage) {
 
 # Returns resume when a prompt lifts its session's pause, else skip. Only a person typing consents: a
 # headless run's prompt comes from whatever launched it, a <task-notification> from a finished
-# background task, and a /hibernate command sets the pause itself.
+# background task, and a /hibernate command sets the pause itself. The early warning is no pause, so a
+# prompt neither lifts it nor exempts the session from the reserve to come.
 function Get-ConsentDecision([string]$pause, [bool]$isHeadless, [string]$prompt) {
-    if (-not $pause -or $isHeadless -or $prompt -cmatch $TaskNotificationPattern -or $prompt -cmatch $HibernateCommandPattern) {
+    if (-not $pause -or $pause -ceq 'early' -or $isHeadless -or $prompt -cmatch $TaskNotificationPattern -or $prompt -cmatch $HibernateCommandPattern) {
         return 'skip'
     }
     return 'resume'
@@ -125,6 +139,10 @@ function Get-MinutesUntil([long]$now, [long]$until) {
 
 # Returns the notice for a pause from Get-Pause. usage is the cache line behind a reserve pause.
 function Get-Notice([string]$pause, [long]$now, [string]$usage) {
+    if ($pause -ceq 'early') {
+        $fields = Split-UsageLine $usage
+        return $EarlyNotice -f $fields.Pct, (Get-MinutesUntil $now $fields.ResetsAt)
+    }
     $lines = if ($pause -ceq 'reserve') {
         $fields = Split-UsageLine $usage
         $ReserveReason -f $fields.Pct, (Get-MinutesUntil $now $fields.ResetsAt)
@@ -193,14 +211,41 @@ function Get-MergedUsage([string]$stored, [string]$new) {
     return $new
 }
 
+# Appends "<epoch> <entry>" to the state directory's log, which answers after the fact how late a pause
+# came. The log is best effort and never fails its caller. A log past $LogMaxBytes becomes log.old.
+function Save-LogEntry([string]$stateDir, [string]$entry) {
+    try {
+        [void][System.IO.Directory]::CreateDirectory($stateDir)
+        $log = [System.IO.Path]::Combine($stateDir, 'log')
+        if ([System.IO.File]::Exists($log) -and [System.IO.FileInfo]::new($log).Length -gt $LogMaxBytes) {
+            [System.IO.File]::Delete("$log.old")
+            [System.IO.File]::Move($log, "$log.old")
+        }
+        $now = [System.DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+        [System.IO.File]::AppendAllText($log, "$now $entry`n")
+    }
+    catch {
+        return
+    }
+}
+
 # Merges a reading into the usage cache and replaces the file in one rename, so a reader never sees half
-# a line. A writer racing another may still lose the higher reading, which costs one repeated notice.
-function Save-UsageCache([string]$stateDir, [string]$line) {
+# a line. A writer racing another may still lose the higher reading, which costs one repeated notice. A
+# reading that moves the percentage or the reset goes in the log, as "usage <source> <line>", where source
+# is "status-line" or "poll".
+function Save-UsageCache([string]$stateDir, [string]$line, [string]$source) {
     [void][System.IO.Directory]::CreateDirectory($stateDir)
     $path = [System.IO.Path]::Combine($stateDir, 'usage')
+    $storedLine = Get-FileLine $path
+    $merged = Get-MergedUsage $storedLine $line
     $temp = "$path.$PID"
-    [System.IO.File]::WriteAllText($temp, "$(Get-MergedUsage (Get-FileLine $path) $line)`n")
+    [System.IO.File]::WriteAllText($temp, "$merged`n")
     Move-Item -LiteralPath $temp -Destination $path -Force
+    $before = Split-UsageLine $storedLine
+    $after = Split-UsageLine $merged
+    if ($before.Pct -cne $after.Pct -or $before.ResetsAt -cne $after.ResetsAt) {
+        Save-LogEntry $stateDir "usage $source $merged"
+    }
 }
 
 # True when a session directory last changed at modifiedAt holds nothing that can still matter at now:
@@ -278,15 +323,27 @@ function Get-UsageFromReport([string]$report, [long]$now, [System.TimeZoneInfo]$
     return "$pct $resetsAt"
 }
 
+# Returns the seconds a reading and a poll stay fresh: $FastPollIntervalS while an open window's reading
+# is at or past $FastPollPct, else $PollIntervalS.
+function Get-PollInterval([long]$now, [string]$usage) {
+    $fields = Split-UsageLine $usage
+    if ($fields.Pct -cmatch $EpochPattern -and $fields.ResetsAt -cmatch $EpochPattern -and
+        [long]$fields.Pct -ge $FastPollPct -and $now -lt [long]$fields.ResetsAt) {
+        return $FastPollIntervalS
+    }
+    return $PollIntervalS
+}
+
 # True when the refresh should run claude. A reading at or past the threshold needs no refresh before
 # its reset, since usage only grows.
 function Test-PollDue([long]$now, [string]$usage, [string]$polledAt) {
-    if ($polledAt -cmatch $EpochPattern -and $now - [long]$polledAt -lt $PollIntervalS) { return $false }
+    $interval = Get-PollInterval $now $usage
+    if ($polledAt -cmatch $EpochPattern -and $now - [long]$polledAt -lt $interval) { return $false }
     $fields = Split-UsageLine $usage
     if ($fields.FetchedAt -cnotmatch $EpochPattern) { return $true }
     if ($fields.Pct -ceq 'none') { return $now - [long]$fields.FetchedAt -ge $NoLimitRecheckS }
-    if (Get-Pause $now '' '' $usage) { return $false }
-    return $now - [long]$fields.FetchedAt -ge $CacheFreshS
+    if ((Get-Pause $now '' '' $usage) -ceq 'reserve') { return $false }
+    return $now - [long]$fields.FetchedAt -ge $interval
 }
 
 # Takes the poll lock, a file created only where absent, holding the epoch it was taken at. A lock older
@@ -343,7 +400,7 @@ function Get-UsageReport {
 
 # Runs claude for a /usage report and caches what it shows, when a poll is due and no other process
 # holds the poll lock. A run that times out, fails to start, or prints a Current session line this
-# cannot parse leaves the cache as it was, and the next try waits $PollIntervalS.
+# cannot parse leaves the cache as it was, and the next try waits Get-PollInterval seconds.
 function Update-UsageCache([string]$stateDir, [long]$now) {
     $usagePath = [System.IO.Path]::Combine($stateDir, 'usage')
     $polledPath = [System.IO.Path]::Combine($stateDir, 'polled_at')
@@ -358,7 +415,7 @@ function Update-UsageCache([string]$stateDir, [long]$now) {
         $report = Get-UsageReport
         if ($null -eq $report) { return }
         $usage = Get-UsageFromReport $report $now
-        if ($usage) { Save-UsageCache $stateDir "$now $usage" }
+        if ($usage) { Save-UsageCache $stateDir "$now $usage" 'poll' }
     }
     finally {
         Exit-PollLock $lock
@@ -396,6 +453,7 @@ function Invoke-SessionReserve {
         $isHeadless = ([string]$env:CLAUDE_CODE_ENTRYPOINT) -clike 'sdk*'
         if ((Get-ConsentDecision $pause $isHeadless $prompt) -cne 'resume') { return }
         Save-Resumed $sessionDir (Get-WindowEnd $now $usage)
+        Save-LogEntry $ReserveStateDir "consent $sessionId $pause"
         Send-Context 'UserPromptSubmit' $ConsentContext
         return
     }
@@ -421,6 +479,7 @@ function Invoke-SessionReserve {
         [void][System.IO.Directory]::CreateDirectory($sessionDir)
         if (-not (Save-NewFile $marker $pause)) { return }
     }
+    Save-LogEntry $ReserveStateDir "notice $sessionId $agent $pause"
     Send-Context 'PreToolUse' (Get-Notice $pause $now $usage)
 }
 
