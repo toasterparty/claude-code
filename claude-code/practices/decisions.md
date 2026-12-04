@@ -5,7 +5,7 @@ A decision is non-trivial when any of these holds:
 - The options differ in behavior a client, user, or operator can observe, such as a reply or error code, an ordering, a timing, a wire format, or a log line, or in a resource budget such as memory, flash, or a task
 - It concerns design, naming, a public interface, or project policy, and two reasonable people could choose differently
 - Weighing it needs context the user is unlikely to remember, such as how the code works, a protocol's details, or why a plan chose what it did
-- An agent already made it without asking, for example an item a report lists under `Decided without asking` or `Needs your review`, or a choice that has already landed. Asking whether to keep it is not a confirmation, because the user never weighed it: it is the same decision, with the landed choice as one option
+- An agent already made it without asking, for example an item a report lists under `Decided without asking` or `Needs your review`, or a choice that has already landed. Asking whether to keep it is not a confirmation, because the user never weighed it: it is the same decision, with the landed choice as one option. A commit never settles a decision, because the user commits a diff in bulk and approves nothing in particular by it
 
 Ask directly instead:
 - A confirmation of something the user already decided or said

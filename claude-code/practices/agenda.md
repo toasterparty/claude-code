@@ -69,7 +69,7 @@ A section that no longer reads at a glance, roughly more than seven items, moves
 The user's order is sticky, both of sections and of items within one. Insert a new item or section where its priority puts it, but never move an existing one without the user's agreement. Propose the move instead, because the order decides what the next session works on.
 
 ## Review items
-Add a review item only for a change that is controversial, or whose details the user contested or showed interest in. Routine changes get none, since the unstaged diff already lists them. The item resolves on evidence that the user reviewed the change: a commit containing it, or the user settling it in a session. A `/code-review` report is not that evidence, and neither is any model's review, whatever a project's governance doc says.
+Add a review item only for a change that is controversial, or whose details the user contested or showed interest in. Routine changes get none, since the unstaged diff already lists them. The item resolves only when the user settles it in a session. A commit containing the change is not evidence of that, because the user commits a diff in bulk and a commit approves nothing in particular. Neither is any model's review, whatever a project's governance doc says.
 
 A run that made agent-owned decisions, as `practices/decisions.md` defines them, adds one review item for all of them, linking the report that lists them, as in `` - #31 Review the agent-owned decisions of the controls run (`20261124a-next-controls.md`) ``. It carries no `User Decision` tag, so nothing waits on it, and it resolves like any review item.
 
@@ -92,7 +92,7 @@ The log line holds the date, the ID, the status, the headline without its tags, 
 
 ## Reconciling
 Reconciling checks items against the repo, because an agenda falls behind it: a commit resolves an item, or its linked document goes. Classify each item checked:
-- **Resolved** - evidence proves it done: a commit containing its change, the described behavior or file present in the repo, a deliverable that finished it, a plan whose boxes are all checked and whose changes landed, a decision recorded in a doc or plan, or a linked document gone with the work it named finished. Remove it with `resolve.sh`
+- **Resolved** - evidence proves it done. A commit shows only that work landed, never that the user decided or approved anything, so it resolves a work item but never a review item or a `User Decision`. Evidence is a commit containing the item's change, the described behavior or file present in the repo, a deliverable that finished it, a plan whose boxes are all checked and whose changes landed, a decision recorded in a doc or plan, or a linked document gone with the work it named finished. Remove it with `resolve.sh`
 - **Unclear** - only partial or circumstantial evidence that it is done. Never remove one on a guess. The skill doing the walk says whether to ask the user about it or leave it in place
 - **Blocked** - it needs something only the user can give: a decision not yet made, a task outside the agent's reach, validation that needs their hardware or credentials, or a `/consult` in unattended mode. Or it waits on another item still open
 - **Open** - doable now
