@@ -13,6 +13,7 @@ Write,Edit,NotebookEdit	\.(sh|bash)$	-	languages/bash.md
 Write,Edit,NotebookEdit	\.(c|h)$	-	languages/c.md
 Write,Edit,NotebookEdit	\.py$	-	languages/python.md
 Write,Edit,NotebookEdit	(\.mk|(^|/)(gnu)?makefile)$	-	languages/make.md
+Write,Edit,NotebookEdit	(\.rs|(^|/)(cargo|\.?clippy)\.toml)$	-	languages/rust.md
 Glob,Grep,Write,Edit,NotebookEdit	(^|/)\.agent(/|$)	-	practices/agent-dir.md
 Write,Edit	(^|/)(agents|claude)\.md$	-	practices/agent-dir.md
 Read,Glob,Grep,Write,Edit	(^|/)\.agent/reports(/|$)	-	practices/reports.md

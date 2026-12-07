@@ -17,7 +17,7 @@ An objective given with the invocation is used as-is, and may be new work no age
 
 Start the report under `practices/reports.md`, with `--skill orchestrate`, and a `--subject` slug where the invocation named an objective: the task title's for a named task. Fill it as the run goes, as `Report` below describes.
 
-Then walk the items the objective covers: every item for the default objective, the task's for a named task, and none where a named objective is new work. Classify each item as `Reconciling` in `practices/agenda.md` describes, close each resolved one with `agent-dashboard item resolve`, linking the report, and leave an unclear one in place. An item blocked only by items the run will finish, or by decisions the pre-flight answers, joins the objective, to start once they land. Any other blocked item stays out, with the items blocked by it. A research item a decision waits on is open work like any other: a subagent answers it in the item's linked doc, or a new one under `.agent/doc/`, and you then raise the decision with its whole question, as `Decisions` in `practices/agenda.md` describes, leaving it to the user.
+Then walk the items the objective covers: every item for the default objective, the task's for a named task, and none where a named objective is new work. Classify each item as `Reconciling` in `practices/agenda.md` describes, close each resolved one with `agent-dashboard item resolve`, linking the report, and leave an unclear one in place. An item blocked only by items the run will finish, or by decisions the pre-flight answers, joins the objective, to start once they land. Any other blocked item stays out, with the items blocked by it. A research item a decision waits on is open work like any other: a subagent answers it in the item's linked doc, or a new one under `.agent/doc/`, and you then raise the decision with its whole question, as `Decisions` in `practices/agenda.md` describes, leaving it to the user. Where that subagent runs a cheaper model than yours, its plan also has it draft the question, as `practices/question-drafting.md` describes.
 
 Where only part of an item waits on a decision, carry out the part that does not, and narrow the item to what remains with `agent-dashboard item edit`.
 
@@ -107,6 +107,6 @@ Close the run as `Closing a run` in `practices/reports.md` describes. It opens:
 - One item per group of untested work that would be exercised together, a user task where only the user can exercise it
 - The refine items `Refining` leaves
 
-The decisions raised for blocked questions during the run, each linked as it was raised, count among the items it opened.
+The decisions raised for blocked questions during the run, each linked as it was raised, count among the items it opened. Above Opus, where the close raises a batch of decisions the size `practices/question-drafting.md` sets, have their questions drafted as it describes, pointing the brief at the report's lines.
 
 Then close in chat in a couple of lines: what the run finished against its objective, the agenda in counts as `Chat reports` in `practices/agenda.md` describes, and the report's name.

@@ -21,6 +21,12 @@ languages/common.md,practices/testing.md,practices/failures.md,practices/debuggi
 languages/common.md,practices/testing.md,practices/failures.md,practices/debugging.md,languages/python.md	Edit	/repo/tools/bake.py
 languages/common.md,practices/testing.md,practices/failures.md,practices/debugging.md,languages/make.md	Edit	/repo/Makefile
 languages/common.md,practices/testing.md,practices/failures.md,practices/debugging.md,languages/make.md	Edit	/repo/build/rules.mk
+languages/common.md,practices/testing.md,practices/failures.md,practices/debugging.md,languages/rust.md	Edit	/repo/crates/server/src/lib.rs
+languages/rust.md	Edit	/repo/Cargo.toml
+languages/rust.md	Write	C:\repo\crates\cli\Cargo.toml
+languages/rust.md	Write	/repo/clippy.toml
+languages/rust.md	Write	/repo/.clippy.toml
+-	Edit	/repo/rust-toolchain.toml
 languages/common.md,practices/testing.md,practices/failures.md,practices/debugging.md	Edit	/repo/src/main.cpp
 -	Read	/repo/src/main.c
 -	Edit	/repo/src/main.c.orig
