@@ -3,14 +3,16 @@
 # in <repo>/.agent/AGENTS.md, which Claude Code itself loads only once a file under .agent/ is read,
 # then the doc index in <repo>/.agent/doc/index.md, which sessions skipped when told to read it, then
 # the governance docs in <repo>/doc/maintainer/governance.md and <repo>/.agent/governance.md, which
-# practices/governance.md makes mandatory reading, and warn the user when the deployed config lags
-# main. Install stamps the deployed commit beside hooks/. The root AGENTS.md loads natively through
-# pluginConfigs in settings.json, so printing it here would load it twice.
+# practices/governance.md makes mandatory reading, and update the deployed config when it lags main.
+# The deploy stamps its commit beside hooks/. The root AGENTS.md loads natively through pluginConfigs
+# in settings.json, so printing it here would load it twice.
 #
 # Every change here is mirrored in session-start.ps1, and test/session-start-cases.tsv must pass on both.
 
 HOOK_DIR=$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )
-DEPLOYED_COMMIT_FILE="$HOOK_DIR/../.deployed-commit"
+CLAUDE_HOME=$( cd -- "$HOOK_DIR/.." &> /dev/null && pwd )
+DEPLOYED_COMMIT_FILE="$CLAUDE_HOME/.deployed-commit"
+UPDATE_SCRIPT="$CLAUDE_HOME/deploy/update-config.sh"
 LATEST_COMMIT_URL='https://api.github.com/repos/toasterparty/claude-code/commits/main'
 FETCH_TIMEOUT_S=3
 SHORT_SHA_LEN=7
@@ -58,22 +60,42 @@ fetch_repo_context() {
     printf '%s' "$joined"
 }
 
-calc_drift_message() {
+# An install that predates the stamp, or main unreachable, leaves a commit empty and the config alone.
+is_behind() {
     local deployed="$1" latest="$2"
-    if [[ -z $deployed || -z $latest || $deployed == "$latest" ]]; then
+    [[ -n $deployed && -n $latest && $deployed != "$latest" ]]
+}
+
+# An empty failure means the update succeeded. The session already loaded the old config.
+calc_update_message() {
+    local deployed="$1" latest="$2" failure="$3"
+    local from="${deployed:0:SHORT_SHA_LEN}" to="${latest:0:SHORT_SHA_LEN}"
+    if [[ -z $failure ]]; then
+        printf 'claude-code config updated from %s to %s, effective next session' "$from" "$to"
         return
     fi
-    printf 'claude-code config deployed from %s, main is at %s' "${deployed:0:SHORT_SHA_LEN}" "${latest:0:SHORT_SHA_LEN}"
+    printf 'claude-code config deployed from %s, main is at %s, update failed: %s' "$from" "$to" "$failure"
 }
 
 fetch_latest_commit() {
     curl -fsS --max-time "$FETCH_TIMEOUT_S" "$LATEST_COMMIT_URL" 2>/dev/null | jq -r '.sha // empty' 2>/dev/null || true
 }
 
+# Prints why the update to a commit failed, or nothing when it succeeded.
+try_update_config() {
+    local commit="$1" errors status
+    errors="$(bash "$UPDATE_SCRIPT" --commit "$commit" --claude-dir "$CLAUDE_HOME" 2>&1 >/dev/null)" && return
+    status=$?
+    errors="${errors%$'\n'}"
+    errors="${errors##*$'\n'}"
+    printf '%s' "${errors#Error: }"
+    [[ -n $errors ]] || printf 'update-config.sh exited %s' "$status"
+}
+
 main() {
     command -v jq >/dev/null 2>&1 || { echo "Error: 'jq' not found" >&2; exit 1; }
 
-    local request source cwd context='' message='' deployed='' title=''
+    local request source cwd context='' message='' deployed='' latest='' title=''
     request="$(cat)"
     source="$(printf '%s' "$request" | jq -r '.source // ""')"
     cwd="$(printf '%s' "$request" | jq -r '.cwd // ""')"
@@ -88,7 +110,10 @@ main() {
 
     if [[ $source =~ $DRIFT_SOURCES && -f $DEPLOYED_COMMIT_FILE ]]; then
         deployed="$(tr -d '[:space:]' < "$DEPLOYED_COMMIT_FILE")"
-        message="$(calc_drift_message "$deployed" "$(fetch_latest_commit)")"
+        latest="$(fetch_latest_commit)"
+        if is_behind "$deployed" "$latest"; then
+            message="$(calc_update_message "$deployed" "$latest" "$(try_update_config "$latest")")"
+        fi
     fi
 
     if [[ -z $context && -z $message && -z $title ]]; then

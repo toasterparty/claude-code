@@ -26,12 +26,19 @@ dash_to_empty() {
     [[ $1 == - ]] || printf '%s' "$1"
 }
 
-check_drift_case() {
+check_behind_case() {
     local deployed latest expected
     IFS=$'\t' read -r deployed latest expected <<< "$1"
-    check "$(dash_to_empty "$expected")" \
-        "$(calc_drift_message "$(dash_to_empty "$deployed")" "$(dash_to_empty "$latest")")" \
-        "deployed=$deployed latest=$latest"
+    check "$expected" \
+        "$(is_behind "$(dash_to_empty "$deployed")" "$(dash_to_empty "$latest")" && echo 1 || echo 0)" \
+        "behind deployed=$deployed latest=$latest"
+}
+
+check_update_case() {
+    local deployed latest failure expected
+    IFS=$'\t' read -r deployed latest failure expected <<< "$1"
+    check "$expected" "$(calc_update_message "$deployed" "$latest" "$(dash_to_empty "$failure")")" \
+        "update failure=$failure"
 }
 
 # Builds a repo root holding the files a context case lists, and prints its path.
@@ -76,7 +83,8 @@ while IFS=$'\t' read -r kind fields; do
     fi
 
     case $kind in
-        drift) check_drift_case "$fields" ;;
+        behind) check_behind_case "$fields" ;;
+        update) check_update_case "$fields" ;;
         context) check_context_case "$fields" ;;
         *) echo "Error: unknown case kind '$kind'" >&2; exit 1 ;;
     esac
@@ -108,6 +116,15 @@ printf 'memory caf\xc3\xa9\n' > "$accented_repo/.agent/AGENTS.md"
 context="$(printf '{"source":"clear","cwd":"%s"}' "$accented_repo/sub" | bash "$TOP_DIR/claude-code/hooks/session-start.sh" |
     jq -r '.hookSpecificOutput.additionalContext' | tr -d '\r')"
 check 1 "$([[ $context == *$'\n\n'"memory caf"$'\xc3\xa9' ]] && echo 1 || echo 0)" 'a subdirectory of a non-ASCII repo loads the root project memory end to end'
+
+# The update reports its last error line, or its exit status when it printed none.
+UPDATE_SCRIPT="$FIXTURE_DIR/update-config.sh"
+printf 'echo progress\nexit 0\n' > "$UPDATE_SCRIPT"
+check '' "$(try_update_config fedcba9876543210fedcba9876543210fedcba98)" 'a successful update reports no failure'
+printf 'echo "Warning: first" >&2\necho "Error: could not download x" >&2\nexit 1\n' > "$UPDATE_SCRIPT"
+check 'could not download x' "$(try_update_config fedcba9876543210fedcba9876543210fedcba98)" 'a failed update reports its last error line'
+printf 'exit 3\n' > "$UPDATE_SCRIPT"
+check 'update-config.sh exited 3' "$(try_update_config fedcba9876543210fedcba9876543210fedcba98)" 'a silent failed update reports its exit status'
 
 for source in startup clear compact; do
     check 1 "$([[ $source =~ $CONTEXT_SOURCES ]] && echo 1 || echo 0)" "context loads on $source"

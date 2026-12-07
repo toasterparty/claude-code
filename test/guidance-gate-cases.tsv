@@ -47,7 +47,7 @@ languages/english.md,practices/agent-dir.md	Edit	/repo/AGENTS.md
 languages/english.md,practices/agent-dir.md	Write	/repo/CLAUDE.md
 languages/english.md	Write	/repo/docs/MY_AGENTS.md
 
-# A local agenda left by a project not yet opted in to the dashboard triggers nothing of its own
+# A local agenda left by a project not yet added to the dashboard triggers nothing of its own
 -	Read	/repo/.agent/doc/agenda.md
 -	Read	C:\repo\.agent\doc\agenda\hooks.md
 practices/agent-dir.md	Edit	/repo/.agent/doc/agenda.md

@@ -8,11 +8,11 @@
 - `scripts/`: yours - reusable, argument-driven executables, nothing task-specific. Whatever a script reads or writes goes in `scripts/data/<script-name>/`
 - `doc/`: yours - knowledge that outlives the task that produced it
 
-A dashboard project, one opted in to agent-dashboard as `practices/agenda.md` describes, adds two more, and its runner copies `doc/`, `scripts/`, and `outbox/` to the server after each turn, so the user reads them on the dashboard's pages:
+A dashboard project, one added to agent-dashboard as `practices/agenda.md` describes, adds two more, and its runner copies `doc/`, `scripts/`, and `outbox/` to the server after each turn, so the user reads them on the dashboard's pages:
 - `reports/`: yours - report drafts only, each created by `agent-dashboard report start` and deleted by its submit, as `practices/reports.md` describes
 - `git/`: yours - scratch clones, as `practices/scratch-clones.md` describes. Clone here to read another branch or PR without touching the user's checkout, to read a related repository such as the client of the server you are working on, or to build an artifact from a tree other than the working one, such as comparing an object file built at HEAD against the dirty tree's
 
-A project not yet opted in may still hold a local agenda (`doc/agenda.md` or `doc/agenda/`, `doc/agenda-id`, `doc/agenda-log.md`) and reports under `reports/` and `reports/_archive/`. They wait, unread, for the opt-in that imports them: never edit, move, or delete them.
+A project not yet added may still hold a local agenda (`doc/agenda.md` or `doc/agenda/`, `doc/agenda-id`, `doc/agenda-log.md`) and reports under `reports/` and `reports/_archive/`. They wait, unread, for the `agent-dashboard add` that imports them: never edit, move, or delete them.
 
 `governance.md`, where it exists, is the user's - their personal governance doc, which overrides rows of the tracked one, as `practices/governance.md` describes.
 

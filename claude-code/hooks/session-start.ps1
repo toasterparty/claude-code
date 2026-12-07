@@ -2,9 +2,9 @@
 # <repo>/.agent/AGENTS.md, which Claude Code itself loads only once a file under .agent/ is read, then
 # the doc index in <repo>/.agent/doc/index.md, which sessions skipped when told to read it, then the
 # governance docs in <repo>/doc/maintainer/governance.md and <repo>/.agent/governance.md, which
-# practices/governance.md makes mandatory reading, and warn the user when the deployed config lags
-# main. Install stamps the deployed commit beside hooks/. The root AGENTS.md loads natively through
-# pluginConfigs in settings.json, so printing it here would load it twice.
+# practices/governance.md makes mandatory reading, and update the deployed config when it lags main.
+# The deploy stamps its commit beside hooks/. The root AGENTS.md loads natively through pluginConfigs
+# in settings.json, so printing it here would load it twice.
 #
 # Every change here is mirrored in session-start.sh, and test/session-start-cases.tsv must pass on both.
 param(
@@ -14,7 +14,9 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-$DeployedCommitFile = Join-Path $PSScriptRoot '..\.deployed-commit'
+$ClaudeHome = Split-Path -Parent $PSScriptRoot
+$DeployedCommitFile = Join-Path $ClaudeHome '.deployed-commit'
+$UpdateScript = Join-Path (Join-Path $ClaudeHome 'deploy') 'update-config.ps1'
 $LatestCommitUrl = 'https://api.github.com/repos/toasterparty/claude-code/commits/main'
 $FetchTimeoutS = 3
 $ShortShaLen = 7
@@ -61,14 +63,29 @@ function Get-RepoContext($root) {
     (@($memory, $docIndex, $governance, $personalGovernance) | Where-Object { $_ }) -join "`n`n"
 }
 
-function Get-DriftMessage($deployed, $latest) {
-    if (-not $deployed -or -not $latest -or $deployed -eq $latest) { return }
+# An install that predates the stamp, or main unreachable, leaves a commit empty and the config alone.
+function Test-Behind($deployed, $latest) {
+    [bool]($deployed -and $latest -and $deployed -ne $latest)
+}
+
+# An empty failure means the update succeeded. The session already loaded the old config.
+function Get-UpdateMessage($deployed, $latest, $failure) {
     $short = { param($sha) $sha.Substring(0, [Math]::Min($ShortShaLen, $sha.Length)) }
-    'claude-code config deployed from {0}, main is at {1}' -f (& $short $deployed), (& $short $latest)
+    $from = & $short $deployed
+    $to = & $short $latest
+    if (-not $failure) { return 'claude-code config updated from {0} to {1}, effective next session' -f $from, $to }
+    'claude-code config deployed from {0}, main is at {1}, update failed: {2}' -f $from, $to, $failure
 }
 
 function Get-LatestCommit {
     try { return [string](Invoke-RestMethod -Uri $LatestCommitUrl -TimeoutSec $FetchTimeoutS -UseBasicParsing).sha } catch {}
+}
+
+# Returns why the update to a commit failed, or nothing when it succeeded. The update runs in this
+# process, where its output would corrupt the hook's JSON on stdout.
+function Invoke-ConfigUpdate($commit) {
+    try { & $UpdateScript -Commit $commit -ClaudeDir $ClaudeHome *>&1 | Out-Null }
+    catch { return $_.Exception.Message }
 }
 
 function Invoke-SessionStart {
@@ -94,8 +111,10 @@ function Invoke-SessionStart {
 
     if ($source -match $DriftSources -and (Test-Path -LiteralPath $DeployedCommitFile)) {
         $deployed = [System.IO.File]::ReadAllText($DeployedCommitFile).Trim()
-        $message = Get-DriftMessage $deployed (Get-LatestCommit)
-        if ($message) { $payload.systemMessage = $message }
+        $latest = Get-LatestCommit
+        if (Test-Behind $deployed $latest) {
+            $payload.systemMessage = Get-UpdateMessage $deployed $latest (Invoke-ConfigUpdate $latest)
+        }
     }
 
     if ($payload.Count -eq 0) { return }

@@ -1,21 +1,26 @@
 # One case per line, tab-separated, opening with its kind. Both hooks must agree on every line.
 # Blank lines and # lines are skipped. A - field stands for empty.
 #
-# drift: deployed commit, commit main points at, expected drift warning.
+# behind: deployed commit, commit main points at, 1 when the hook should update the config, else 0.
+# update: deployed commit, commit main points at, why the update failed (- when it succeeded), expected message.
 # context: files under the repo root (any of memory, index, governance, and personal, comma-separated),
 # expected additional context, with <memory>, <index>, <governance>, and <personal> standing for each
 # file's path and \n for a newline.
 
 # Up to date
-drift	0123456789abcdef0123456789abcdef01234567	0123456789abcdef0123456789abcdef01234567	-
+behind	0123456789abcdef0123456789abcdef01234567	0123456789abcdef0123456789abcdef01234567	0
 
 # Behind main
-drift	0123456789abcdef0123456789abcdef01234567	fedcba9876543210fedcba9876543210fedcba98	claude-code config deployed from 0123456, main is at fedcba9
+behind	0123456789abcdef0123456789abcdef01234567	fedcba9876543210fedcba9876543210fedcba98	1
 
-# An install that predates the stamp, or main unreachable, warns nothing
-drift	-	fedcba9876543210fedcba9876543210fedcba98	-
-drift	0123456789abcdef0123456789abcdef01234567	-	-
-drift	-	-	-
+# An install that predates the stamp, or main unreachable, leaves the config alone
+behind	-	fedcba9876543210fedcba9876543210fedcba98	0
+behind	0123456789abcdef0123456789abcdef01234567	-	0
+behind	-	-	0
+
+# The update succeeded, or failed and left the old config deployed
+update	0123456789abcdef0123456789abcdef01234567	fedcba9876543210fedcba9876543210fedcba98	-	claude-code config updated from 0123456 to fedcba9, effective next session
+update	0123456789abcdef0123456789abcdef01234567	fedcba9876543210fedcba9876543210fedcba98	could not download x	claude-code config deployed from 0123456, main is at fedcba9, update failed: could not download x
 
 # A repo with no file loads nothing
 context	-	-

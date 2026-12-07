@@ -12,7 +12,7 @@ A non-zero exit means the command did nothing, and its error text says what to d
 - `1` - the server refused the request, as `error: <reason>`. Fix the request and run it again
 - `2` - the arguments are malformed, and the usage text says how. Fix them and run it again
 - `3` - the dashboard is unreachable, because the runner on this host is not running or cannot reach the server. Say so in your final message and stop, since no record of the work can be kept
-- `4` - the directory is in no dashboard project. Only the user opts a project in, by running `agent-dashboard opt-in --name <name>` in its root, because the opt-in imports the local agenda files and then deletes them. Tell them so and stop any work that needs the agenda. Never run it yourself. A project not yet opted in may still hold `.agent/doc/agenda.md`, `agenda/`, `agenda-id`, `agenda-log.md`, and reports under `.agent/reports/`: leave them unread and unedited, because the opt-in imports them as they are
+- `4` - the directory is in no dashboard project. Only the user adds a project, by running `agent-dashboard add [<name>]` in its root, because adding it imports the local agenda files and then deletes them. Tell them so and stop any work that needs the agenda. Never run it yourself. A project not yet added may still hold `.agent/doc/agenda.md`, `agenda/`, `agenda-id`, `agenda-log.md`, and reports under `.agent/reports/`: leave them unread and unedited, because adding the project imports them as they are
 
 A dashboard session, one the dashboard started, runs with its task set, so `items`, `item add`, `decision add`, `report start`, and `answers` act on that task unless `--task` names another. Elsewhere, `item add`, `decision add`, and `report start` need `--task`, which `agent-dashboard tasks` lists, while `items` and `answers` cover every task.
 
@@ -102,7 +102,7 @@ b. Another option, and what it leads to.
 EOF
 ```
 
-`--question` takes a file, or `-` for stdin as above. The question follows the questionnaire rule in `output-styles/concise-plus.md`, with the context a reader who has not seen the code needs, and the server refuses one that holds no `### 1 - <question>?` heading with lettered options. It prints `added #58 to T3`. Then block the work that waits on it, with `--add-blocked-by 58` on an existing item and `--blocked-by 58` on a new one, and carry on with other work or end.
+`--question` takes a file, or `-` for stdin as above. The question follows the questionnaire rule in `output-styles/concise-plus.md`, with the context a reader who has not seen the code needs, and the server refuses one that holds no `### 1 - <question>?` heading with lettered options. It prints `added #58 to T3`. Then block the work that waits on it, with `--add-blocked-by 58` on an existing item and `--blocked-by 58` on a new one, and carry on with other work or end. On Opus or above, read `practices/question-drafting.md` before writing a question yourself.
 
 A finished research item can instead become the decision itself, with `item edit <id> --kind decision --question -`. A decision imported from a local agenda may have no question yet, which `items` marks `not asked`: give it one with `agent-dashboard decision ask <id> --question -`, which works only on such a decision.
 

@@ -1,7 +1,7 @@
 # Reports
 A report is the record a skill run leaves on the agent-dashboard server, for two readers: the user reviewing a run they did not watch, and a later session searching for what an earlier run covered or decided. A deliverable the user asks for by hand, such as a PR draft, an image, or a one-off write-up, is not a report and goes to `outbox/`.
 
-A run writes its report as a local draft and submits it through `agent-dashboard`, under the exit codes and the opt-in rule of `The command` in `practices/agenda.md`.
+A run writes its report as a local draft and submits it through `agent-dashboard`, under the exit codes and the rule on adding a project in `The command` in `practices/agenda.md`.
 
 ## Creating
 Start the report before the run's first edit, so its commit names the tree the run inherited:

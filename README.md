@@ -12,6 +12,8 @@ The scripts provided by this repository handle the following (idempotently):
 
 > Note: Install scripts overwrite `CLAUDE.md` and a few user settings.
 
+After the first install, the config keeps itself current: each new Claude Code session checks `main` and deploys any newer commit, which takes effect from the following session.
+
 ## Usage
 
 ### Linux/MacOS (Bash)

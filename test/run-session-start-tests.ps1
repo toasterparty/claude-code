@@ -27,9 +27,14 @@ function ConvertFrom-Dash($field) {
     return $field
 }
 
-function Test-DriftCase($fields) {
+function Test-BehindCase($fields) {
     $deployed, $latest, $expected = $fields -split "`t", 3
-    Test-Case (ConvertFrom-Dash $expected) (Get-DriftMessage (ConvertFrom-Dash $deployed) (ConvertFrom-Dash $latest)) "deployed=$deployed latest=$latest"
+    Test-Case ($expected -eq '1') (Test-Behind (ConvertFrom-Dash $deployed) (ConvertFrom-Dash $latest)) "behind deployed=$deployed latest=$latest"
+}
+
+function Test-UpdateCase($fields) {
+    $deployed, $latest, $failure, $expected = $fields -split "`t", 4
+    Test-Case $expected (Get-UpdateMessage $deployed $latest (ConvertFrom-Dash $failure)) "update failure=$failure"
 }
 
 # Builds a repo root holding the files a context case lists, and returns its path.
@@ -72,7 +77,8 @@ try {
 
         $kind, $fields = $line -split "`t", 2
         switch ($kind) {
-            'drift' { Test-DriftCase $fields }
+            'behind' { Test-BehindCase $fields }
+            'update' { Test-UpdateCase $fields }
             'context' { Test-ContextCase $fields }
             default { throw "unknown case kind '$kind'" }
         }
@@ -103,6 +109,17 @@ try {
 }
 finally {
     $env:GIT_CEILING_DIRECTORIES = $savedCeiling
+}
+
+# The update reports why it threw, and swallows its output so the hook's JSON stays clean.
+try {
+    $UpdateScript = Join-Path $fixtureDir 'update-config.ps1'
+    Set-Content -LiteralPath $UpdateScript -Value "'progress'; Write-Host 'host'; Write-Warning 'first'"
+    Test-Case '' (Invoke-ConfigUpdate 'fedcba9876543210fedcba9876543210fedcba98') 'a successful update reports no failure'
+    Set-Content -LiteralPath $UpdateScript -Value "Write-Warning 'first'; throw 'could not download x'"
+    Test-Case 'could not download x' (Invoke-ConfigUpdate 'fedcba9876543210fedcba9876543210fedcba98') 'a failed update reports why it threw'
+}
+finally {
     Remove-Item -Recurse -Force $fixtureDir
 }
 
