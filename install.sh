@@ -68,7 +68,8 @@ merge_settings() {
 }
 
 # Hook and status line commands need an absolute path, which only exists once CLAUDE_DIR is resolved,
-# so the tracked settings.json carries a placeholder instead.
+# so the tracked settings.json carries a placeholder instead. The agent-dashboard hook names the binary
+# where the dashboard's setup page installs it, the same for every Claude home of the user.
 resolve_hook_placeholders() {
     jq --arg permission_gate "bash \"$CLAUDE_DIR/hooks/permission-gate.sh\"" \
         --arg guidance_gate "bash \"$CLAUDE_DIR/hooks/guidance-gate.sh\"" \
@@ -77,7 +78,8 @@ resolve_hook_placeholders() {
         --arg status_line "bash \"$CLAUDE_DIR/hooks/status-line.sh\"" \
         --arg session_reserve "bash \"$CLAUDE_DIR/hooks/session-reserve.sh\"" \
         --arg session_reserve_poll "bash \"$CLAUDE_DIR/hooks/session-reserve-poll.sh\"" \
-        'walk(if . == "{{PERMISSION_GATE}}" then $permission_gate elif . == "{{GUIDANCE_GATE}}" then $guidance_gate elif . == "{{SESSION_START}}" then $session_start elif . == "{{AGENDA_REMINDER}}" then $agenda_reminder elif . == "{{STATUS_LINE}}" then $status_line elif . == "{{SESSION_RESERVE}}" then $session_reserve elif . == "{{SESSION_RESERVE_POLL}}" then $session_reserve_poll else . end)' "$1"
+        --arg agent_dashboard_hook "\"$HOME/.local/bin/agent-dashboard\" hook" \
+        'walk(if . == "{{PERMISSION_GATE}}" then $permission_gate elif . == "{{GUIDANCE_GATE}}" then $guidance_gate elif . == "{{SESSION_START}}" then $session_start elif . == "{{AGENDA_REMINDER}}" then $agenda_reminder elif . == "{{STATUS_LINE}}" then $status_line elif . == "{{SESSION_RESERVE}}" then $session_reserve elif . == "{{SESSION_RESERVE_POLL}}" then $session_reserve_poll elif . == "{{AGENT_DASHBOARD_HOOK}}" then $agent_dashboard_hook else . end)' "$1"
 }
 
 # Replace each top-level entry of $CLAUDE_DIR that this repo owns with a fresh copy from $src,

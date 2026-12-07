@@ -48,7 +48,8 @@ function Merge-Json($base, $overlay) {
 }
 
 # Hook and status line commands need an absolute path, which only exists once $ClaudeDir is resolved,
-# so the tracked settings.json carries a placeholder instead.
+# so the tracked settings.json carries a placeholder instead. The agent-dashboard hook names the binary
+# where the dashboard's setup page installs it, the same for every Claude home of the user.
 function Resolve-HookPlaceholders($json) {
     $gates = [ordered]@{
         '{{PERMISSION_GATE}}'      = 'permission-gate.ps1'
@@ -63,6 +64,8 @@ function Resolve-HookPlaceholders($json) {
         $gate = 'powershell -NoProfile -NonInteractive -File "{0}"' -f (Join-Path $ClaudeDir "hooks\$($gates[$placeholder])")
         $json = $json.Replace($placeholder, $gate.Replace('\', '\\').Replace('"', '\"'))
     }
+    $dashboardHook = '"{0}" hook' -f (Join-Path $env:USERPROFILE '.local\bin\agent-dashboard.exe')
+    $json = $json.Replace('{{AGENT_DASHBOARD_HOOK}}', $dashboardHook.Replace('\', '\\').Replace('"', '\"'))
     return $json
 }
 

@@ -1,6 +1,6 @@
 ---
 name: tidy
-description: Tidy the current repository's .agent/ directory into the standard inbox/outbox/reports/scripts/doc layout - scaffold the dirs, migrate legacy ones including the old .claude/ layout and CLAUDE.md project memory, archive finished work, drop agenda items already addressed and bring the rest to the item format, purge regenerable junk, repair the indexes, and point the tracked AGENTS.md at docs such as governance that other developers' agents must read.
+description: Tidy the current repository's .agent/ directory into the standard inbox/outbox/scripts/doc layout - scaffold the dirs, migrate legacy ones including the old .claude/ layout and CLAUDE.md project memory, archive finished work, close agenda items already addressed and bring the rest to the item format, purge regenerable junk, repair the indexes, and point the tracked AGENTS.md at docs such as governance that other developers' agents must read.
 disable-model-invocation: true
 ---
 
@@ -9,10 +9,10 @@ Bring `<repo>/.agent/` into the layout `practices/agent-dir.md` defines, running
 Survey with one recursive listing carrying sizes and dates, and open a file only when its name, size, and location leave its fate open. Batch moves and deletes into as few shell calls as possible rather than one tool call per file.
 
 ## Scope
-Touch only the five layout dirs and the `git/` scratch dir under `.agent/`, the agenda, the project instruction files, and the legacy locations step 2 names. Never edit a file under `inbox/`, and archive or delete one only on the user's pick, as step 4 describes.
+Touch only the four layout dirs under `.agent/` and, in a dashboard project, its `git/` scratch dir, the agenda through `agent-dashboard`, the project instruction files, and the legacy locations step 2 names. Never edit a file under `inbox/`, and archive or delete one only on the user's pick, as step 4 describes. Leave `reports/` alone: in a dashboard project it holds the drafts of runs that may still be going, and in a project not yet opted in it holds, with the local agenda files, what the opt-in will import, as `practices/agent-dir.md` describes.
 
 ## 1. Create the layout
-Run `bash practices/agent-dir/ensure-layout.sh --repo <repo>`. It creates whichever of `.agent/`, its `.gitignore`, and the five layout dirs (`inbox/`, `outbox/`, `reports/`, `scripts/`, `doc/`) are missing. Never create them with your own `mkdir`: the deny rule that keeps agents out of `inbox/` also blocks any shell command that names `inbox/` as its target, while the script's `mkdir` passes. Keep the dirs even when empty. Subdirectories, `_archive/` and `scripts/data/` included, appear only on first use.
+Run `bash practices/agent-dir/ensure-layout.sh --repo <repo>`. It creates whichever of `.agent/`, its `.gitignore`, and the four layout dirs (`inbox/`, `outbox/`, `scripts/`, `doc/`) are missing. Never create them with your own `mkdir`: the deny rule that keeps agents out of `inbox/` also blocks any shell command that names `inbox/` as its target, while the script's `mkdir` passes. Keep the dirs even when empty. Subdirectories, `_archive/` and `scripts/data/` included, appear only on first use.
 
 ## 2. Migrate legacy layouts
 Where the survey finds a legacy location, read `migrate.md` beside this file and migrate as it describes. The legacy locations are `<repo>/.claude/{inbox,outbox,scripts,doc}/`, `plans/`, `reference/`, `agent/`, `scripts/data/tidy-claude/`, a `CLAUDE.md` at the repo root, in `.agent/`, or in `.claude/`, and skill reports under `outbox/` written before `practices/reports.md`. Otherwise skip this step.
@@ -20,23 +20,21 @@ Where the survey finds a legacy location, read `migrate.md` beside this file and
 ## 3. Resolve ambiguity
 A file is archived once its work is finished. Ambiguous means neither the file, the repo, nor git history settles that: a plan with unchecked boxes, a report on an unmerged branch, a script whose target still exists.
 
-Collect these during the survey, agenda items of unproven status (step 4a) among them, and ask them in one questionnaire, under the questionnaire rule in `output-styles/concise-plus.md`, before the first destructive move: one question per file or related group, each option stating the action it triggers. Whatever the user leaves unresolved stays where it is. Where nobody can answer, as in a headless run, ask nothing and leave everything ambiguous in place. Never archive or delete on a guess.
+Collect these during the survey, unclear agenda items (step 4a) among them, and ask them in one questionnaire, under the questionnaire rule in `output-styles/concise-plus.md`, before the first destructive move: one question per file or related group, each option stating the action it triggers. Whatever the user leaves unresolved stays where it is. Where nobody can answer, as in a headless run, ask nothing and leave everything ambiguous in place. Never archive or delete on a guess.
 
 A finished asset in `inbox/` moves only on the user's pick, because `inbox/` is the user's. Offer each finished asset or related group in the same questionnaire, as one question whose options are archive, delete, and leave in place. Recommend archive for an executed plan, since it keeps on file why the code is as it is. Finished means its actions are on the agenda or done, as `Inbox independence` in `practices/agenda.md` describes. An asset whose work no item carries is not finished: it is `/triage`'s, as step 4a says. With nobody to answer, every inbox asset stays.
 
 ## 4. Purge and archive
 Delete regenerable artifacts outright: caches, `__pycache__`, virtualenvs, build outputs, logs, re-downloadable binaries, and every clone under `git/` except the persistent ones `practices/scratch-clones.md` describes. `scripts/data/` collects them fastest.
 
-Everything else keeps its bytes. Never delete non-regenerable data (captured baselines, recorded measurements, one-off datasets), whatever its size. Files tied to a resolved issue move into an `_archive/` inside their current directory, except in `inbox/`, whose deny rule blocks a move you make yourself. There, run the script matching the user's step 3 pick, each name relative to the inbox, and leave the rest: `bash practices/agent-dir/archive-inbox.sh --repo <repo> <name>...` moves each asset under `.agent/doc/_archive/`, and `bash practices/agent-dir/clear-inbox.sh --repo <repo> <name>...` deletes it. A report in `reports/` whose `opened` IDs all appear in the agenda log moves to `reports/_archive/`.
+Everything else keeps its bytes. Never delete non-regenerable data (captured baselines, recorded measurements, one-off datasets), whatever its size. Files tied to a resolved issue move into an `_archive/` inside their current directory, except in `inbox/`, whose deny rule blocks a move you make yourself. There, run the script matching the user's step 3 pick, each name relative to the inbox, and leave the rest: `bash practices/agent-dir/archive-inbox.sh --repo <repo> <name>...` moves each asset under `.agent/doc/_archive/`, and `bash practices/agent-dir/clear-inbox.sh --repo <repo> <name>...` deletes it.
 
 ## 4a. Reconcile the agenda
-Read `practices/agenda.md` first. Then reconcile every item against `inbox/`, `outbox/`, `reports/`, `doc/`, the repo, and git history, as its `Reconciling` section describes. An unclear item goes to step 3, and is removed on the user's confirmation.
+Read `practices/agenda.md` first. In a project not yet opted in, where `agent-dashboard` exits 4, skip this pass and name `agent-dashboard opt-in --name <name>` in the closing lines as the user's step. Otherwise reconcile every item, from `agent-dashboard items --all`, against `inbox/`, `outbox/`, `doc/`, earlier reports (`agent-dashboard report list`), the repo, and git history, as its `Reconciling` section describes. An unclear item goes to step 3, and is closed on the user's confirmation.
 
-Bring every item to the agenda's item format. Give each item without an ID a new one, taking them all from one `next-id.sh --count <n>` call. Turn a dependency or user task stated in prose into its tag, such as "after the redesign" into `blocked by` the redesign's ID, or "have the user confirm in game" into `User Task`. Cut an item that runs past one line to a headline, moving its context into sub-bullets, or into the linked doc where it is longer than a few short lines.
+Bring every item to the agenda's item format with `agent-dashboard item edit`. Turn a dependency or user task stated in prose into its flag, such as "after the redesign" into `--add-blocked-by` the redesign's ID, or "have the user confirm in game" into `--kind user-task`. Cut a headline that carries more than its one point to that point, moving its context into sub-bullets with `--add-sub`, or into the linked doc where it is longer than a few short lines.
 
-This pass stays mechanical: it adds no items and judges no section. Turning inbox assets into items is `/triage`'s work, and finding other gaps, stale sections, and a better order is `/consult agenda`'s. Where `inbox/` holds an asset no triage report lists, suggest `/triage` in the report.
-
-Group loose items into sections, extract an oversized section, and fold back a shrunken one, as the agenda rules describe. Grouping keeps each item's relative order and dates the new section today.
+This pass stays mechanical: it adds no items and judges no task. Turning inbox assets into items is `/triage`'s work, and finding other gaps, stale tasks, and a better order is `/consult agenda`'s. Where `inbox/` holds an asset no triage report lists, suggest `/triage` in the closing lines.
 
 ## 5. Generalize
 Rewrite surviving scripts and docs so an agent on another task can use them: strip one-off paths, task-specific names, and hardcoded inputs in favor of arguments. Leave files that are already general unedited.

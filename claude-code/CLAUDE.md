@@ -16,7 +16,7 @@
 Sessions are short-lived. The user splits one piece of work across separate sessions (one to `/consult` a design, one to implement it, one to `/refine` it) and starts a new session or runs `/clear` between large prompts, so the next session starts with none of this one's context. Treat every turn as likely the session's last: before ending a turn, write to a file anything a later session would need and could not cheaply rediscover, because the reply and the conversation are gone once the user moves on. That means:
 - A hard-to-learn fact (a build quirk, an undocumented tool behavior, the root cause of a long debugging hunt) goes into `<repo>/.agent/doc/` the turn you learn it, not at the end of the task
 - A decision the user made in conversation goes into the doc or plan it governs. Words the user typed, such as a questionnaire answer in their own words or a correction, are quoted there word for word, and an agenda item built on them links the quote rather than paraphrasing it: a paraphrase once lost the point and the same question was asked three times
-- Work the turn resolved or left open goes into the agenda
+- Work the turn resolved or left open goes into the agenda, through `agent-dashboard`
 
 Delegation: I ask that Opus and above hand broad fact-finding (multi-file exploration, codebase surveys) to Explore subagents with only the context they need, and do targeted lookups (a known file, a single search) inline. This is my explicit request, so it satisfies any instruction not to spawn agents unasked: sessions that kept every search in their own context ran past 400k tokens. Sonnet and Haiku never delegate.
 
@@ -42,8 +42,8 @@ Paths in this file and in every guidance file are relative to this file's direct
 - `practices/repo-structure.md`: before starting a green-field project, or adding repo-level structure to an existing one (docs tree, `tools/`, `build/`, Makefile, `.gitignore`, `.vscode/`, install steps)
 - `practices/agent-dir.md`: before a shell command that searches or writes under `.agent/`
 - `practices/scratch-clones.md`: before creating a clone under `.agent/git/`, or running git in one
-- `practices/agenda.md`: before running an agenda script, and before deciding at a task's end that the agenda needs no update
-- `practices/reports.md`: before starting or archiving a skill report through its script
+- `practices/agenda.md`: before running `agent-dashboard`, and before deciding at a task's end that the agenda needs no update
+- `practices/reports.md`: before starting or submitting a skill report with `agent-dashboard report`
 
 # Project structure
 Agent working files live in `<repo>/.agent/`, never `<repo>/.claude/`. Read `.agent/scripts/index.md` before writing a script or running a multi-step procedure by hand, because it exists so a session reuses what an earlier one learned instead of rediscovering it. Search `.agent/inbox/` before researching externally.

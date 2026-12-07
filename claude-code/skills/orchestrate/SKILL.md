@@ -1,7 +1,7 @@
 ---
 name: orchestrate
 description: Drive a large objective through subagents while doing none of the work inline, by default all the agenda work that can go ahead without the user. Use when asked to orchestrate, as in "Orchestrate a session to address X" or "orchestrate an analysis of Y", or for an objective no single session could finish. Opus and above only.
-argument-hint: "[objective]"
+argument-hint: "[objective, or T<n> \"<task title>\" with an objective]"
 ---
 
 # Orchestrate
@@ -13,16 +13,16 @@ Only Opus and above orchestrate, because the orchestrator must be able to judge 
 Read `practices/agenda.md`, `practices/decisions.md`, `practices/plans.md`, and `practices/reports.md` before anything else: every section below relies on them.
 
 ## Objective
-An objective given with the invocation is used as-is, and may be new work no agenda item names, such as an analysis. Without one, the objective is all the agenda work the run can do without the user, section by section in dependency order. Never narrow it to what you guess one run can finish, because the user, on sizing an orchestrated run: "be slightly more ambitious as I think agents underestimate what they can get done in a single opus orchestration session". A run that took one section as its objective was widened by the user mid-run, and went on to close 53 items with half its context to spare.
+An objective given with the invocation is used as-is, and may be new work no agenda item names, such as an analysis. Where it names a task as `T<n> "<title>"`, as in the dashboard's `the open work of T3 "Hook refactor"`, followed by any words the user added, read that task through `agent-dashboard tasks` and `agent-dashboard items --task T3`: its open items are the objective, steered by the added words. Without an objective, it is all the agenda work the run can do without the user, from `agent-dashboard items --all`, task by task in dependency order. Never narrow it to what you guess one run can finish, because the user, on sizing an orchestrated run: "be slightly more ambitious as I think agents underestimate what they can get done in a single opus orchestration session". A run that took one agenda section as its objective was widened by the user mid-run, and went on to close 53 items with half its context to spare.
 
-Start the report under `practices/reports.md`, with `--skill orchestrate`, and a `--subject` slug where the invocation named an objective.
+Start the report under `practices/reports.md`, with `--skill orchestrate`, and a `--subject` slug where the invocation named an objective: the task title's for a named task. Fill it as the run goes, as `Report` below describes.
 
-Then walk the items the objective covers: every item for the default objective, and none where a named objective is new work. Open a split-out section's own file when the walk reaches it. Classify each item as `Reconciling` in `practices/agenda.md` describes, remove each resolved one with `resolve.sh`, and leave an unclear one in place. An item `blocked by` only items the run will finish, or `User Decision` items the pre-flight answers, joins the objective, to start once they land. Any other blocked item stays out, with the items `blocked by` it. The exception is a `User Decision` item's `Research:` sub-bullet, which is open work: a subagent answers it in the item's linked doc, or a new one under `.agent/doc/`, and you replace the sub-bullet with a link to the findings, leaving the decision to the user.
+Then walk the items the objective covers: every item for the default objective, the task's for a named task, and none where a named objective is new work. Classify each item as `Reconciling` in `practices/agenda.md` describes, close each resolved one with `agent-dashboard item resolve`, linking the report, and leave an unclear one in place. An item blocked only by items the run will finish, or by decisions the pre-flight answers, joins the objective, to start once they land. Any other blocked item stays out, with the items blocked by it. A research item a decision waits on is open work like any other: a subagent answers it in the item's linked doc, or a new one under `.agent/doc/`, and you then raise the decision with its whole question, as `Decisions` in `practices/agenda.md` describes, leaving it to the user.
 
-Where only part of an item waits on a `User Decision`, carry out the part that does not, and narrow the item to what remains.
+Where only part of an item waits on a decision, carry out the part that does not, and narrow the item to what remains with `agent-dashboard item edit`.
 
 ## Pre-flight
-Before the first delegation, while the user is still at the keyboard, ask one round over the whole objective. Read the items it covers and their linked documents, list every decision the work will plainly need that nothing written settles, and sort them as `practices/decisions.md` directs. Add the open `User Decision` items that block the most of the work the objective could reach, the default objective included, because an answer now lets that work join the run rather than wait for `/unblock`: pick as many as the round can carry without burying the decisions the work plainly needs. Hand the non-trivial decisions to one `/consult`, as its `Called by another skill` describes, then ask the rest in one questionnaire, under the questionnaire rule in `output-styles/concise-plus.md`. Record the answer to each `User Decision` item in the doc it governs and remove the item with `resolve.sh`. Where the list is empty, ask nothing and start.
+Before the first delegation, while the user is still at the keyboard, ask one round over the whole objective. Read the items it covers and their linked documents, list every decision the work will plainly need that nothing written settles, and sort them as `practices/decisions.md` directs. Add the open decisions, from `agent-dashboard items --kind decision` over the objective's tasks, that block the most of the work the objective could reach, the default objective included, because an answer now lets that work join the run rather than wait for the user on the dashboard's waiting tab: pick as many as the round can carry without burying the decisions the work plainly needs. Hand the non-trivial decisions to one `/consult`, as its `Called by another skill` describes, then ask the rest in one questionnaire, under the questionnaire rule in `output-styles/concise-plus.md`. Record the user's answer to each open decision word for word in the doc it governs, and with `agent-dashboard decision answer <id> --text "<the user's words>"`, which closes it and notes the answer on each item it freed. Where the list is empty, ask nothing and start.
 
 Once the round is answered, or at once where nothing was asked, go unattended as `Unattended mode` in `practices/decisions.md` describes, saying "going unattended", and follow it as `Open questions` below extends it. A user message mid-run that widens or redirects the objective ends unattended mode, so ask over the added work before the run resumes, then say "going unattended" again, because no pre-flight covered that work: in a run widened without asking, subagents chose sounds, motions, and layouts that the user's playtest then reversed.
 
@@ -42,12 +42,13 @@ Subagents edit the working tree directly, never a worktree, whose branch and mer
 Each plan also states, since a subagent never reads this skill:
 - That it sorts its open questions as `Unattended mode` in `practices/decisions.md` directs, and raises to the orchestrator what that does not settle
 - That it runs builds and tests in the foreground, up to the Bash tool's 10-minute limit, and backgrounds only longer work, because a subagent that backgrounds a build and ends its turn wakes the orchestrator at full context: one run spent a fifth of its orchestrator's input on those wakes
-- That its result lists the choices it made at its own discretion, the questions it raised, what it left untested, the follow-up work it found, and the agenda items to add and remove, as `practices/agenda.md` describes for a subagent
+- Which agenda items it adds and closes itself, each with the report linked where it writes one, as `practices/agenda.md` describes for a subagent, so two subagents never close the same item
+- That its result lists the choices it made at its own discretion, the questions it raised, what it left untested, the follow-up work it found, and the items it added and closed
 
 ## Open questions
-After the pre-flight, the orchestrator stands in for the user and makes each call the run meets itself, the questions its subagents raise included, choices the user would see or feel included. A call is a decision made without asking, as `Decided without asking` in `practices/decisions.md` defines it, short of a question that blocks. In a repo with a governance doc, as `practices/governance.md` describes, the stand-in skips its `None` and `Supervised` domains, whose judgments stay with a human, and raises their questions as `User Decision` items instead.
+After the pre-flight, the orchestrator stands in for the user and makes each call the run meets itself, the questions its subagents raise included, choices the user would see or feel included. A call is a decision made without asking, as `Decided without asking` in `practices/decisions.md` defines it, short of a question that blocks. In a repo with a governance doc, as `practices/governance.md` describes, the stand-in skips its `None` and `Supervised` domains, whose judgments stay with a human, and raises their questions as decisions instead.
 
-A question blocks only where its likeliest answer would contradict a written design or plan, or where a wrong guess would throw away most of the objective's work, because a run that halts at every gap makes little progress, and a finished prototype is cheaper to correct than a stalled one. Raise it as a `User Decision` item, with the work it holds `blocked by` it, and take another thread. Expect few, since the pre-flight asked what the work plainly needed.
+A question blocks only where its likeliest answer would contradict a written design or plan, or where a wrong guess would throw away most of the objective's work, because a run that halts at every gap makes little progress, and a finished prototype is cheaper to correct than a stalled one. Raise it as a decision, as `Decisions` in `practices/agenda.md` describes, linking the report, mark the work it holds blocked by it, and take another thread. Expect few, since the pre-flight asked what the work plainly needed.
 
 Log every other call under the report's `Decided without asking` as it is made, so the user can review what the run powered through. Hand each call back to the subagent that raised it, continuing it with its context through `SendMessage`, or else in a new delegation whose plan carries the answer.
 
@@ -76,10 +77,10 @@ The user prefers less clutter to explicit updates. A turn that a subagent's noti
 Where the queue waits on one subagent that has been silent far longer than its work should take, check the modification time of its transcript or output file, never the content, which would pull the transcript into your context, and post one line if it looks stuck. A subagent once sat four hours on a permission prompt while everything left waited on it, and nothing reached the orchestrator.
 
 ## Stopping
-Stop only when the objective is met, when every remaining thread waits on a blocked question or an action only the user can take, or when the usage limit or the context left can no longer carry another delegation through verification. Finishing one body of work is no reason to stop: under the default objective, the run moves on to the next section.
+Stop only when the objective is met, when every remaining thread waits on a blocked question or an action only the user can take, or when the usage limit or the context left can no longer carry another delegation through verification. Finishing one body of work is no reason to stop: under the default objective, the run moves on to the next task.
 
 ## Report
-Keep the report closable at every turn, because the user, not the stop rule, usually ends a long run: add each `Done` line as its item lands, each call under `Decided without asking` as it is made, and each blocked question as it is raised, and carry out each subagent result's agenda items as it arrives. A message from the user that ends the run gets the close below before anything else.
+Keep the report closable at every turn, because the user, not the stop rule, usually ends a long run: add each `Done` line as its item lands, each call under `Decided without asking` as it is made, and each blocked question as it is raised, and check each subagent result's agenda items as it arrives, raising the decisions its questions call for. A message from the user that ends the run gets the close below before anything else.
 
 The body after the front matter is, with each agent-owned call, as `practices/decisions.md` defines one, marked `(agent-owned)` after its title:
 
@@ -102,10 +103,10 @@ The body after the front matter is, with each agent-owned call, as `practices/de
 ## Close
 Close the run as `Closing a run` in `practices/reports.md` describes. It opens:
 - One review item shared by every agent-owned call, as `practices/agenda.md` describes
-- One item per group of other calls the user would confirm or veto together, tagged `User Decision`
-- One item per group of untested work that would be exercised together, tagged `User Task` where only the user can exercise it
+- One decision per group of other calls the user would confirm or veto together
+- One item per group of untested work that would be exercised together, a user task where only the user can exercise it
 - The refine items `Refining` leaves
 
-Its `opened` also lists the items raised for blocked questions during the run.
+The decisions raised for blocked questions during the run, each linked as it was raised, count among the items it opened.
 
-Then close in chat in a couple of lines: what the run finished against its objective, the agenda in counts as `Chat reports` in `practices/agenda.md` describes, and the report's path.
+Then close in chat in a couple of lines: what the run finished against its objective, the agenda in counts as `Chat reports` in `practices/agenda.md` describes, and the report's name.

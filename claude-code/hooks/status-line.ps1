@@ -1,14 +1,11 @@
-# Status line (Windows): the open items on the agenda of the session's repo, counted by kind, as
-# "N unblocked agent tasks | N blocked agent tasks | N user actions | N user decisions", with the
-# singular noun where N is 1 and a kind with no item left out, then the recommended commit title that
-# practices/commit-title.sh keeps, after three em dashes. A title the working state has moved past is
-# left out. Prints nothing outside a git repo, or when there is neither an item nor a title.
-# commit-title.sh runs under the bash on PATH, and without one the title is left out.
-#
-# The agenda is .agent/doc/agenda.md, or agenda/*.md once split. An item is a line opening with
-# "- #<digits> " at column 0. Its tags are the inline-code spans that end the line, so a span inside
-# the headline is never a tag. The first rule that matches decides an item's kind: `User Decision`,
-# then `User Task`, then `blocked by ...` or `blocked: ...`, else unblocked.
+# Status line (Windows): the open work of the session's dashboard project, as the one line
+# `agent-dashboard status` prints in the session's directory, such as "3 unblocked agent tasks | 1
+# blocked agent tasks | 2 user actions | 4 user decisions", then the recommended commit title that
+# practices/commit-title.sh keeps, after three em dashes. The counts are left out wherever the command
+# exits non-zero: outside a dashboard project, with its runner down, or with no agent-dashboard on
+# PATH. A title the working state has moved past is left out, and so is any title outside a git repo.
+# Prints nothing when there is neither. commit-title.sh runs under the bash on PATH, and without one
+# the title is left out.
 #
 # The 5-hour usage figures in the input, present for Pro and Max accounts once the session has had an
 # API response, go to the session reserve's usage cache, which spares session-reserve.ps1 a
@@ -22,9 +19,6 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-$ItemPattern = '^- #[0-9]+ '
-$TagRunPattern = '((?: +`[^`]*`)+) *$'
-$ItemKinds = 'unblocked agent task', 'blocked agent task', 'user action', 'user decision'
 $CommitTitle = Join-Path $PSScriptRoot '..\practices\commit-title.sh'
 # Three em dashes: the user made the separator an exception to the ASCII rule ("8b use emdashes").
 # Built from the code point, since Windows PowerShell reads a script without a byte-order mark as ANSI.
@@ -47,27 +41,15 @@ function Find-TitlePart($repo) {
     return Get-TitlePart ([string]$check)
 }
 
-# Returns the status line for the agenda lines given, or nothing when none is an item.
-function Get-StatusLine([string[]]$lines) {
-    $counts = @{}
-    foreach ($line in $lines) {
-        if ($line -cnotmatch $ItemPattern) { continue }
-        $tags = if ($line -cmatch $TagRunPattern) { $Matches[1] } else { '' }
-        $kind = if ($tags.Contains('`User Decision`')) { 'user decision' }
-            elseif ($tags.Contains('`User Task`')) { 'user action' }
-            elseif ($tags.Contains('`blocked by ') -or $tags.Contains('`blocked: ')) { 'blocked agent task' }
-            else { 'unblocked agent task' }
-        $counts[$kind]++
-    }
-    if ($counts.Count -eq 0) { return }
-
-    $parts = foreach ($kind in $ItemKinds) {
-        $count = [int]$counts[$kind]
-        if ($count -eq 0) { continue }
-        $noun = if ($count -eq 1) { $kind } else { "${kind}s" }
-        "$count $noun"
-    }
-    return $parts -join ' | '
+# Returns the counts line agent-dashboard gives for the directory, or nothing when it exits non-zero.
+# The command finds the project from its working directory, a subdirectory included. Windows
+# PowerShell turns redirected native stderr into a terminating error under Stop, which also means
+# nothing.
+function Find-CountsPart($dir) {
+    try { Push-Location -LiteralPath $dir } catch { return }
+    try { $counts = agent-dashboard status 2>$null } catch { return } finally { Pop-Location }
+    if ($LASTEXITCODE -ne 0) { return }
+    return [string]$counts
 }
 
 function Save-StatusUsage($request) {
@@ -92,16 +74,8 @@ function Invoke-StatusLine {
     # Windows PowerShell turns redirected native stderr into a terminating error under Stop.
     $repo = $null
     try { $repo = git -C $dir rev-parse --show-toplevel 2>$null } catch {}
-    if (-not $repo) { return }
-    $docDir = [System.IO.Path]::Combine($repo, '.agent', 'doc')
-    $splitDir = [System.IO.Path]::Combine($docDir, 'agenda')
-    $files = @([System.IO.Path]::Combine($docDir, 'agenda.md'))
-    if ([System.IO.Directory]::Exists($splitDir)) { $files += [System.IO.Directory]::GetFiles($splitDir, '*.md') }
-    $agendaLines = foreach ($file in $files) {
-        if (-not [System.IO.File]::Exists($file)) { continue }
-        [System.IO.File]::ReadAllLines($file)
-    }
-    $line = Join-StatusParts (Get-StatusLine $agendaLines) (Find-TitlePart $repo)
+    $title = if ($repo) { Find-TitlePart $repo }
+    $line = Join-StatusParts (Find-CountsPart $dir) $title
     if ($line) { [Console]::Out.Write($line) }
 }
 

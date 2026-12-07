@@ -1,7 +1,7 @@
 # PostToolUse hook (Windows): remind the session once, after its first edit to a project file, to
-# update the agenda before it reports the task done. A reminder rather than a gate: the hook cannot
-# tell whether the edit changed anything open, and a blocked stop would cost a turn every time it
-# had not.
+# record the open work it resolved and left open through agent-dashboard before it reports the task
+# done. A reminder rather than a gate: the hook cannot tell whether the edit changed anything open,
+# and a blocked stop would cost a turn every time it had not.
 #
 # Every change here is mirrored in agenda-reminder.sh, and test/agenda-reminder-cases.tsv must pass on both.
 param(
@@ -11,15 +11,15 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-# The agent's own working files, the agenda among them, are not project work.
+# The agent's own working files are not project work.
 $AgentDirPattern = '(^|/)\.agent/'
 
-$Reminder = 'This session has now edited project files. Before reporting the task done, update the project agenda as practices/agenda.md (beside CLAUDE.md in the Claude home directory) describes. This reminder appears once per session.'
+$Reminder = 'This session has now edited project files. Before reporting the task done, record the open work it resolved and left open through agent-dashboard, as practices/agenda.md (beside CLAUDE.md in the Claude home directory) describes. This reminder appears once per session.'
 
 $MarkerDir = Join-Path ([System.IO.Path]::GetTempPath()) 'claude-agenda-reminder'
 $SessionIdPattern = '^[A-Za-z0-9_-]+$'
 
-# Returns remind or skip. A subagent is skipped because only the top-level session edits the agenda.
+# Returns remind or skip. A subagent is skipped because the brief its parent wrote says what it records.
 function Get-AgendaReminderDecision($filePath, $isSubagent, $isReminded) {
     if ($isSubagent -or $isReminded) { return 'skip' }
 

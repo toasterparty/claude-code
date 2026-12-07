@@ -10,7 +10,7 @@ A decision is non-trivial when any of these holds:
 Ask directly instead:
 - A confirmation of something the user already decided or said
 - A fact only the user knows, such as which hardware is on hand
-- A pick between agenda items, or an item's fate: remove, keep, or skip
+- A pick between agenda items, or an item's fate: close, keep, or skip
 - A bug with one clear fix, or a change whose only option is `Implement`
 
 Ask neither way an agent-owned decision: one in a domain the project's governance doc sets to `Delegated` or `Autonomous`, as `practices/governance.md` describes, or, in a project without one, one of a class the project's instructions assign to the agent, such as tuning constants or code structure. This holds even where a bullet above would make it non-trivial, because the user delegated the class to save their attention, and asking hands it back. The agent makes it, and a run that made any records them in its report under one review item, as `practices/agenda.md` describes, so the user can veto them in bulk, except an `Autonomous` domain's, which go unrecorded. Every other decision stays under the rules above, with the exceptions `practices/governance.md` gives for `None` and `Supervised` domains.
@@ -27,9 +27,12 @@ A session enters unattended mode once it is done contacting the user, at the poi
 2. A choice whose reversal is a small change is built on its likeliest answer and logged, except in a domain a governance doc sets to `Supervised`, where every judgment stays with a human. A guess that a later session undid has cost a full rebuild, so a costlier reversal falls to step 3.
 3. Anything else is raised, and the run takes another thread.
 
-Logged means listed under `Decided without asking` in the run's report, or in a subagent's result, with the alternative given up. Raised means an agenda item tagged `User Decision`, with the work that needs it tagged `blocked by` it. A skill may raise more than this, as `/refine` raises every behavior change.
+Logged means listed under `Decided without asking` in the run's report, or in a subagent's result, with the alternative given up. Raised means `agent-dashboard decision add` with the whole question, as `Decisions` in `practices/agenda.md` describes, and the work that needs it blocked by the new decision. A skill may raise more than this, as `/refine` raises every behavior change.
 
-A subagent sorts its questions the same way but raises to its parent session, in its result, since only the top-level session edits the agenda. A parent that orchestrates stands in as the interim user for what its subagents raise and decides each question itself, as `/orchestrate` describes.
+A subagent sorts its questions the same way but raises to its parent session, in its result, since the parent decides what reaches the user. A parent that orchestrates stands in as the interim user for what its subagents raise and decides each question itself, as `/orchestrate` describes.
+
+## Dashboard sessions
+A dashboard session, one the agent-dashboard started, never waits on the user, who is not at its terminal and reads its final message on the dashboard's task page. A skill that interviews by design, such as `/consult`, still ends its turn on its questionnaire, because the page shows it as a form and the user's answer resumes the session. Every other question is raised, and the session carries on with other work or ends, as unattended mode does.
 
 ## Decided without asking
-A decision made without asking is a choice the work forced that no plan, doc, or answer settled, made in the spirit of the item it serves. It is never the decision of a `User Decision` item, which only the user makes. A run that keeps a report lists each one under `Decided without asking`, with the alternative given up, whether it ran in unattended mode or not, so the user can review what the run settled on its own.
+A decision made without asking is a choice the work forced that no plan, doc, or answer settled, made in the spirit of the item it serves. It is never a decision raised on the agenda, which only the user makes. A run that keeps a report lists each one under `Decided without asking`, with the alternative given up, whether it ran in unattended mode or not, so the user can review what the run settled on its own.

@@ -41,11 +41,13 @@ languages/english.md,practices/agent-dir.md	Edit	/repo/AGENTS.md
 languages/english.md,practices/agent-dir.md	Write	/repo/CLAUDE.md
 languages/english.md	Write	/repo/docs/MY_AGENTS.md
 
-# The agenda, reports and scratch clones, on a read too
-practices/agenda.md	Read	/repo/.agent/doc/agenda.md
-practices/agenda.md	Read	C:\repo\.agent\doc\agenda\hooks.md
-practices/agent-dir.md,practices/agenda.md	Edit	/repo/.agent/doc/agenda.md
+# A local agenda left by a project not yet opted in to the dashboard triggers nothing of its own
+-	Read	/repo/.agent/doc/agenda.md
+-	Read	C:\repo\.agent\doc\agenda\hooks.md
+practices/agent-dir.md	Edit	/repo/.agent/doc/agenda.md
 -	Read	/repo/.agent/doc/agenda-log.md
+
+# Report drafts and scratch clones, on a read too
 practices/reports.md	Read	/repo/.agent/reports/20261201a-next.md
 practices/agent-dir.md,practices/reports.md	Glob	/repo/.agent/reports
 languages/english.md,practices/agent-dir.md,practices/reports.md	Write	/repo/.agent/reports/20261201a-next.md

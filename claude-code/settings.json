@@ -64,6 +64,11 @@
             "type": "command",
             "command": "{{SESSION_START}}",
             "timeout": 30
+          },
+          {
+            "type": "command",
+            "command": "{{AGENT_DASHBOARD_HOOK}}",
+            "async": true
           }
         ]
       }
@@ -75,6 +80,33 @@
             "type": "command",
             "command": "{{SESSION_RESERVE}}",
             "timeout": 30
+          },
+          {
+            "type": "command",
+            "command": "{{AGENT_DASHBOARD_HOOK}}",
+            "async": true
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "{{AGENT_DASHBOARD_HOOK}}",
+            "async": true
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "{{AGENT_DASHBOARD_HOOK}}",
+            "async": true
           }
         ]
       }

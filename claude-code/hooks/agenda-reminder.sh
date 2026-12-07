@@ -1,22 +1,22 @@
 #!/usr/bin/env bash
 # PostToolUse hook (Linux/MacOS): remind the session once, after its first edit to a project file,
-# to update the agenda before it reports the task done. A reminder rather than a gate: the hook
-# cannot tell whether the edit changed anything open, and a blocked stop would cost a turn every
-# time it had not.
+# to record the open work it resolved and left open through agent-dashboard before it reports the
+# task done. A reminder rather than a gate: the hook cannot tell whether the edit changed anything
+# open, and a blocked stop would cost a turn every time it had not.
 #
 # Every change here is mirrored in agenda-reminder.ps1, and test/agenda-reminder-cases.tsv must pass on both.
 
-# The agent's own working files, the agenda among them, are not project work.
+# The agent's own working files are not project work.
 AGENT_DIR_PATTERN='(^|/)\.agent/'
 
-REMINDER='This session has now edited project files. Before reporting the task done, update the project agenda as practices/agenda.md (beside CLAUDE.md in the Claude home directory) describes. This reminder appears once per session.'
+REMINDER='This session has now edited project files. Before reporting the task done, record the open work it resolved and left open through agent-dashboard, as practices/agenda.md (beside CLAUDE.md in the Claude home directory) describes. This reminder appears once per session.'
 
 # Per user, since /tmp is shared and the first user to create the directory would own it.
 MARKER_DIR="${TMPDIR:-/tmp}/claude-agenda-reminder-$UID"
 SESSION_ID_PATTERN='^[A-Za-z0-9_-]+$'
 
-# Sets REMINDER_DECISION to remind or skip. A subagent is skipped because only the top-level
-# session edits the agenda.
+# Sets REMINDER_DECISION to remind or skip. A subagent is skipped because the brief its parent
+# wrote says what it records.
 agenda_reminder_decision() {
     local file_path="$1" is_subagent="$2" is_reminded="$3"
 

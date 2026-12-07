@@ -11,13 +11,14 @@ remind	0	0
 # One reminder per session
 skip	0	1	/repo/src/main.c
 
-# Only the top-level session edits the agenda
+# A subagent records what the brief its parent wrote says, so it is never reminded
 skip	1	0	/repo/src/main.c
 
 # The agent's working files are not project work
-skip	0	0	/repo/.agent/doc/agenda.md
+skip	0	0	/repo/.agent/doc/index.md
 skip	0	0	/repo/.agent/outbox/report.md
-skip	0	0	C:\Users\x\repo\.agent\doc\agenda.md
+skip	0	0	/repo/.agent/reports/20261206a-next.md
+skip	0	0	C:\Users\x\repo\.agent\doc\index.md
 skip	0	0	.agent/scripts/build.sh
 
 # A name that only resembles the working directory is project work

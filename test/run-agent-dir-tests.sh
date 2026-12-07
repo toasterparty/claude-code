@@ -40,7 +40,6 @@ check "created $fresh/.agent
 created $fresh/.agent/.gitignore
 created $fresh/.agent/inbox
 created $fresh/.agent/outbox
-created $fresh/.agent/reports
 created $fresh/.agent/scripts
 created $fresh/.agent/doc" "$(bash "$ENSURE_LAYOUT" --repo "$fresh")" 'a fresh repo gets every part, each printed'
 check '*' "$(<"$fresh/.agent/.gitignore")" 'the created .gitignore ignores all of .agent'
@@ -50,8 +49,7 @@ check '.
 ./.agent/doc
 ./.agent/inbox
 ./.agent/outbox
-./.agent/reports
-./.agent/scripts' "$(list_tree "$fresh")" 'a fresh repo gets nothing beyond the layout'
+./.agent/scripts' "$(list_tree "$fresh")" 'a fresh repo gets nothing beyond the layout, report drafts included'
 
 before=$(list_tree "$fresh")
 check '' "$(bash "$ENSURE_LAYOUT" --repo "$fresh")" 'a rerun prints nothing'
@@ -62,7 +60,6 @@ mkdir -p "$custom/.agent"
 printf '*.log\n' > "$custom/.agent/.gitignore"
 check "created $custom/.agent/inbox
 created $custom/.agent/outbox
-created $custom/.agent/reports
 created $custom/.agent/scripts
 created $custom/.agent/doc" "$(bash "$ENSURE_LAYOUT" --repo "$custom")" 'an existing .agent gets only the missing dirs'
 check '*.log' "$(<"$custom/.agent/.gitignore")" 'an existing .gitignore with other content is left as it is'

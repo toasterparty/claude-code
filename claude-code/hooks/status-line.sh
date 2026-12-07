@@ -1,14 +1,11 @@
 #!/usr/bin/env bash
-# Status line (Linux/MacOS): the open items on the agenda of the session's repo, counted by kind, as
-# "N unblocked agent tasks | N blocked agent tasks | N user actions | N user decisions", with the
-# singular noun where N is 1 and a kind with no item left out, then the recommended commit title that
-# practices/commit-title.sh keeps, after three em dashes. A title the working state has moved past is
-# left out. Prints nothing outside a git repo, or when there is neither an item nor a title.
-#
-# The agenda is .agent/doc/agenda.md, or agenda/*.md once split. An item is a line opening with
-# "- #<digits> " at column 0. Its tags are the inline-code spans that end the line, so a span inside
-# the headline is never a tag. The first rule that matches decides an item's kind: `User Decision`,
-# then `User Task`, then `blocked by ...` or `blocked: ...`, else unblocked.
+# Status line (Linux/MacOS): the open work of the session's dashboard project, as the one line
+# `agent-dashboard status` prints in the session's directory, such as "3 unblocked agent tasks | 1
+# blocked agent tasks | 2 user actions | 4 user decisions", then the recommended commit title that
+# practices/commit-title.sh keeps, after three em dashes. The counts are left out wherever the command
+# exits non-zero: outside a dashboard project, with its runner down, or with no agent-dashboard on
+# PATH. A title the working state has moved past is left out, and so is any title outside a git repo.
+# Prints nothing when there is neither.
 #
 # The 5-hour usage figures in the input, present for Pro and Max accounts once the session has had an
 # API response, go to the session reserve's usage cache, which spares session-reserve.sh a
@@ -19,9 +16,6 @@
 # Sourced before this script defines its own functions, so its main gives way to the one below.
 source "$(dirname -- "${BASH_SOURCE[0]}")/session-reserve.sh"
 
-ITEM_PATTERN='^- #[0-9]+ '
-TAG_RUN_PATTERN='(( +`[^`]*`)+) *$'
-ITEM_KINDS=('unblocked agent task' 'blocked agent task' 'user action' 'user decision')
 COMMIT_TITLE="$(dirname -- "${BASH_SOURCE[0]}")/../practices/commit-title.sh"
 # Three em dashes, UTF-8 encoded: the user made the separator an exception to the ASCII rule ("8b use
 # emdashes"). Spelled as bytes so the line prints the same under any locale.
@@ -48,40 +42,18 @@ fetch_title_part() {
     calc_title_part "$check"
 }
 
-# Prints the status line for the agenda lines given as arguments, or nothing when none is an item.
-calc_status_line() {
-    local line tags kind
-    local -A counts=()
-    for line in "$@"; do
-        line="${line%$'\r'}"
-        [[ $line =~ $ITEM_PATTERN ]] || continue
-        tags=""
-        if [[ $line =~ $TAG_RUN_PATTERN ]]; then tags="${BASH_REMATCH[1]}"; fi
-        case "$tags" in
-            *'`User Decision`'*) kind='user decision' ;;
-            *'`User Task`'*) kind='user action' ;;
-            *'`blocked by '* | *'`blocked: '*) kind='blocked agent task' ;;
-            *) kind='unblocked agent task' ;;
-        esac
-        counts[$kind]=$((${counts[$kind]:-0} + 1))
-    done
-    ((${#counts[@]} > 0)) || return 0
-
-    local status_line="" count noun
-    for kind in "${ITEM_KINDS[@]}"; do
-        count=${counts[$kind]:-0}
-        ((count > 0)) || continue
-        noun=$kind
-        ((count == 1)) || noun+=s
-        status_line+="${status_line:+ | }$count $noun"
-    done
-    printf '%s' "$status_line"
+# Prints the counts line agent-dashboard gives for the directory, or nothing when it exits non-zero.
+# The command finds the project from its working directory, a subdirectory included.
+fetch_counts_part() {
+    local dir="$1" counts
+    counts="$(cd -- "$dir" && agent-dashboard status 2>/dev/null)" || return 0
+    printf '%s' "$counts"
 }
 
 main() {
     command -v jq >/dev/null 2>&1 || { echo "Error: 'jq' not found" >&2; exit 1; }
 
-    local dir="" used_pct="" resets_at="" repo file agenda_lines=()
+    local dir="" used_pct="" resets_at="" repo title=""
     {
         IFS= read -r dir
         IFS= read -r used_pct
@@ -97,12 +69,10 @@ main() {
         save_usage_cache "$RESERVE_STATE_DIR" "$(date +%s) $used_pct $resets_at" status-line 2>/dev/null || true
     fi
     [[ -n $dir ]] || return 0
-    repo="$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null)" || return 0
-    for file in "$repo/.agent/doc/agenda.md" "$repo/.agent/doc/agenda/"*.md; do
-        [[ -f $file ]] || continue
-        mapfile -t -O "${#agenda_lines[@]}" agenda_lines < "$file"
-    done
-    join_status_parts "$(calc_status_line "${agenda_lines[@]}")" "$(fetch_title_part "$repo")"
+    if repo="$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null)"; then
+        title="$(fetch_title_part "$repo")"
+    fi
+    join_status_parts "$(fetch_counts_part "$dir")" "$title"
 }
 
 # Sourcing loads the policy without consuming stdin, which is how the tests drive it.

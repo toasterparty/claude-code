@@ -43,15 +43,16 @@ try {
     Test-Case $true (Test-Reminded $markerDir '../escape') 'session id that is not a safe file name counts as reminded'
 
     # The hook end to end: a PostToolUse request on stdin, the reminder or nothing on stdout. TMP
-    # points the hook's marker directory into the fixture.
+    # points the hook's marker directory into the fixture, and TMPDIR does under pwsh off Windows.
     $savedTmp = $env:TMP
-    $env:TMP = $fixtureDir
+    $savedTmpDir = $env:TMPDIR
+    $env:TMP = $env:TMPDIR = $fixtureDir
     try {
         $hook = Join-Path $TopDir 'claude-code\hooks\agenda-reminder.ps1'
         $requests = @(
             @{ json = '{"session_id":"e2e-a","tool_input":{"file_path":"/repo/src/main.c"}}'; remind = $true; label = 'first project edit reminds' }
             @{ json = '{"session_id":"e2e-a","tool_input":{"file_path":"/repo/src/other.c"}}'; remind = $false; label = 'second project edit is silent' }
-            @{ json = '{"session_id":"e2e-b","tool_input":{"file_path":"/repo/.agent/doc/agenda.md"}}'; remind = $false; label = 'agent file edit is silent' }
+            @{ json = '{"session_id":"e2e-b","tool_input":{"file_path":"/repo/.agent/doc/index.md"}}'; remind = $false; label = 'agent file edit is silent' }
             @{ json = '{"session_id":"e2e-b","tool_input":{"notebook_path":"/repo/nb.ipynb"}}'; remind = $true; label = 'notebook edit reminds' }
             @{ json = '{"session_id":"e2e-c","agent_id":"sub","tool_input":{"file_path":"/repo/src/main.c"}}'; remind = $false; label = 'subagent edit is silent' }
             @{ json = '{"session_id":"e2e-c","agent_id":"","tool_input":{"file_path":"/repo/src/main.c"}}'; remind = $true; label = 'empty agent_id is the top-level session' }
@@ -66,6 +67,7 @@ try {
     }
     finally {
         $env:TMP = $savedTmp
+        $env:TMPDIR = $savedTmpDir
     }
 }
 finally {

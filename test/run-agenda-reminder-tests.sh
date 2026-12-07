@@ -56,7 +56,7 @@ reminds_end_to_end() {
 
 check 1 "$(reminds_end_to_end '{"session_id":"e2e-a","tool_input":{"file_path":"/repo/src/main.c"}}')" 'end to end: first project edit reminds'
 check 0 "$(reminds_end_to_end '{"session_id":"e2e-a","tool_input":{"file_path":"/repo/src/other.c"}}')" 'end to end: second project edit is silent'
-check 0 "$(reminds_end_to_end '{"session_id":"e2e-b","tool_input":{"file_path":"/repo/.agent/doc/agenda.md"}}')" 'end to end: agent file edit is silent'
+check 0 "$(reminds_end_to_end '{"session_id":"e2e-b","tool_input":{"file_path":"/repo/.agent/doc/index.md"}}')" 'end to end: agent file edit is silent'
 check 1 "$(reminds_end_to_end '{"session_id":"e2e-b","tool_input":{"notebook_path":"/repo/nb.ipynb"}}')" 'end to end: notebook edit reminds'
 check 0 "$(reminds_end_to_end '{"session_id":"e2e-c","agent_id":"sub","tool_input":{"file_path":"/repo/src/main.c"}}')" 'end to end: subagent edit is silent'
 check 1 "$(reminds_end_to_end '{"session_id":"e2e-c","agent_id":"","tool_input":{"file_path":"/repo/src/main.c"}}')" 'end to end: empty agent_id is the top-level session'

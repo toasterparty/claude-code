@@ -1,12 +1,9 @@
 #!/usr/bin/env bash
-# Asserts claude-code/practices/reports/new-report.sh and scope-hash.sh against throwaway repos.
+# Asserts claude-code/practices/reports/scope-hash.sh against throwaway repos.
 set -euo pipefail
 SCRIPT_DIR=$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )
 TOP_DIR=$( git -C "$SCRIPT_DIR" rev-parse --show-toplevel )
-NEW_REPORT="$TOP_DIR/claude-code/practices/reports/new-report.sh"
 SCOPE_HASH="$TOP_DIR/claude-code/practices/reports/scope-hash.sh"
-TODAY=$(date +%F)
-DAY=${TODAY//-/}
 
 total=0
 failed=0
@@ -57,63 +54,6 @@ new_git_repo() {
     git_in "$repo" commit -q -m init
     echo "$repo"
 }
-
-# new-report.sh
-
-repo=$(new_git_repo)
-sha=$(git -C "$repo" rev-parse --short HEAD)
-path=$(bash "$NEW_REPORT" --repo "$repo" --skill refine)
-check "$repo/.agent/reports/${DAY}a-refine.md" "$path" 'the first report of the day takes sequence a'
-check "---
-skill: refine
-date: $TODAY
-branch: main
-commit: $sha
----" "$(<"$path")" 'the front matter carries the fields the script can supply'
-check "$repo/.agent/reports/${DAY}b-consult-agenda-ids.md" \
-    "$(bash "$NEW_REPORT" --repo "$repo" --skill consult --subject agenda-ids)" \
-    'the next report takes sequence b, whatever its skill, and names its subject'
-check 'subject: agenda-ids' "$(grep '^subject:' "$repo/.agent/reports/${DAY}b-consult-agenda-ids.md")" \
-    'a subject is written to the front matter'
-
-printf 'edit\n' >> "$repo/README.md"
-path=$(bash "$NEW_REPORT" --repo "$repo" --skill next)
-check "commit: $sha-dirty" "$(grep '^commit:' "$path")" 'an uncommitted tracked change marks the commit dirty'
-
-repo=$(new_git_repo)
-mkdir -p "$repo/.agent/reports/_archive"
-for seq in {a..x}; do : > "$repo/.agent/reports/$DAY$seq-next.md"; done
-: > "$repo/.agent/reports/_archive/${DAY}y-refine.md"
-check "$repo/.agent/reports/${DAY}za-next.md" "$(bash "$NEW_REPORT" --repo "$repo" --skill next)" \
-    'the sequence after y is za, counting archived reports as taken'
-: > "$repo/.agent/reports/${DAY}zb-next.md"
-check "$repo/.agent/reports/${DAY}zc-next.md" "$(bash "$NEW_REPORT" --repo "$repo" --skill next)" \
-    'a taken z sequence is skipped'
-
-repo=$(new_git_repo)
-mkdir -p "$repo/.agent/reports/.new-report.lock"
-touch -d "@$(( $(date +%s) - 120 ))" "$repo/.agent/reports/.new-report.lock"
-check "$repo/.agent/reports/${DAY}a-next.md" "$(bash "$NEW_REPORT" --repo "$repo" --skill next 2>&1)" \
-    'a lock older than a minute is broken'
-check 'gone' "$([[ -e "$repo/.agent/reports/.new-report.lock" ]] && echo held || echo gone)" 'the lock is given back on exit'
-
-repo=$(mktemp -d "$FIXTURE_DIR/unborn.XXXXXX")
-git init -q -b main "$repo"
-path=$(bash "$NEW_REPORT" --repo "$repo" --skill consult)
-check "---
-skill: consult
-date: $TODAY
-branch: main
----" "$(<"$path")" 'a repo with no commit yet leaves the commit out'
-check '*' "$(<"$repo/.agent/.gitignore")" 'a missing .agent/ is created ignoring itself'
-
-check_exit 2 'a --repo that is not a directory is rejected' "$NEW_REPORT" --repo "$FIXTURE_DIR/missing" --skill next
-check_exit 2 'a skill that is not a lowercase slug is rejected' "$NEW_REPORT" --repo "$repo" --skill Refine
-check_exit 2 'a subject with an underscore is rejected' "$NEW_REPORT" --repo "$repo" --skill refine --subject hud_blending
-check_exit 2 'a missing skill is rejected' "$NEW_REPORT" --repo "$repo"
-check_exit 2 'an unknown argument is rejected' "$NEW_REPORT" --repo "$repo" --skill next --bogus
-
-# scope-hash.sh
 
 repo=$(new_git_repo)
 scope_hash() { bash "$SCOPE_HASH" --repo "$repo" "$@"; }

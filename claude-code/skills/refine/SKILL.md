@@ -1,6 +1,7 @@
 ---
 name: refine
 description: Refine a slice of this project behind a strengthened test baseline, weighing simplicity against readability, maintainability, modularity, safety, and scale, fixing clear bugs, and raising every other behavior change for review. Best on feature-complete code before review.
+argument-hint: "[scope] [guided|autonomous]"
 ---
 
 # Refine
@@ -15,7 +16,7 @@ Ask every question this skill puts to the user as a questionnaire, under the que
 
 ## 1. Scope and mode
 
-Scope is what this pass may touch. File and directory scope is absolute. Diff scope is loose: the diff plus the neighboring code and files it relates to. Diff a commit against the working tree (`git diff <commit>`), never against `HEAD`, so uncommitted work counts. Steer away from code a recent refine report covered, unless it has changed since that report: grep the `scope` and `result` fields of the refine reports in `.agent/reports/` and its archive, and read no further. Whether it changed is the `result` comparison in `practices/reports.md`.
+Scope is what this pass may touch. File and directory scope is absolute. Diff scope is loose: the diff plus the neighboring code and files it relates to. Diff a commit against the working tree (`git diff <commit>`), never against `HEAD`, so uncommitted work counts. Steer away from code a recent refine report covered, unless it has changed since that report: list the refine reports with `agent-dashboard report list --skill refine`, adding `--grep <path>` to narrow them to a candidate, read the `scope` and `result` fields of each with `agent-dashboard report show <name>`, and read no further. Whether it changed is the `result` comparison in `practices/reports.md`.
 
 Scope given with the invocation is used as-is. Otherwise ask for it, offering these options and omitting empty ones:
 - A component, feature, or set of files of your choosing, topical to recent work. Name it in the option
@@ -115,7 +116,7 @@ Except an agent-owned decision: one the project's governance doc or instructions
 
 ## 6. Review
 
-Open agenda items that link an earlier refine report and fall in scope join the raised items, read from that report by their ID. Check each against the current code first, locating it by its description since line numbers drift. An item already addressed, or whose code is gone, closes as resolved instead of being raised again.
+Open agenda items an earlier refine report opened that fall in scope join the raised items, read from that report by their ID: `agent-dashboard report list --skill refine --open` lists the reports with an item still open, `report show <name>` gives each one's items, and `item show <id>` says whether an item is still open. Check each against the current code first, locating it by its description since line numbers drift. An item already addressed, or whose code is gone, closes as resolved instead of being raised again.
 
 Walk the user through every raised item in one questionnaire, one question per item, bugs and other behavior changes first. Each question explains in plain terms what the code does and why, what is wrong, and the risk. Leave out an item in a domain the project's governance doc sets to `None`: it goes under `Needs your review`, and Step 8 routes it as `practices/governance.md` says, because no agent works in that domain.
 
@@ -139,7 +140,7 @@ Then audit every prose file this session wrote against the writing standards.
 
 ## 8. Report
 
-Close the run as `Closing a run` in `practices/reports.md` describes. The items it opens are one for each item in `Needs your review`, tagged `User Decision` where it offers the user a choice, or as `practices/governance.md` routes a `None` domain, plus one untagged review item, as `practices/agenda.md` describes, for each of `Decided by the agent` and `Taste proposals` that is not empty, except a `Decided by the agent` an orchestrator collects, as Step 6 says. The items it removes are every earlier item this pass closed, as resolved when implemented or found addressed and as dropped on `drop`, and any item asking for this scope to be refined. Where the scope is a list of paths, the report's `result` is the `scope-hash.sh` output for them, taken now that the last edit to the scope has landed.
+Close the run as `Closing a run` in `practices/reports.md` describes. The items it opens are one for each item in `Needs your review`, raised as a decision where it offers the user a choice, its question built from the item's explanation and options as Step 6 would ask it, or added as `practices/governance.md` routes a `None` domain, plus one review work item, as `practices/agenda.md` describes, for each of `Decided by the agent` and `Taste proposals` that is not empty, except a `Decided by the agent` an orchestrator collects, as Step 6 says. The items it closes are every earlier item this pass closed, as resolved when implemented or found addressed and as dropped on `drop`, and any item asking for this scope to be refined. Where the scope is a list of paths, the report's `result` is the `scope-hash.sh` output for them, taken now that the last edit to the scope has landed.
 
 The body after the front matter is a terse log of fragments, one line per item, no restating the diff. Keep the headings verbatim and in this order, omitting a section only when it is empty. Give options only where two or more real ones exist, and a `Recommendation` line only where Step 6 would mark one `(Recommended)`.
 
@@ -177,4 +178,4 @@ Recommendation: (a)
 - <each intended delta from Step 7, like: 3 tests deleted with parser/legacy.py>
 ```
 
-Name the report by its repo-relative path and give the highlights in a sentence or two.
+Name the submitted report and give the highlights in a sentence or two.
