@@ -26,7 +26,10 @@ try {
     $zip = Join-Path $tempDir 'repo.zip'
     try { Invoke-WebRequest -Uri $archive -OutFile $zip -TimeoutSec $DownloadTimeoutS -UseBasicParsing }
     catch { throw "could not download ${archive}: $($_.Exception.Message)" }
-    Expand-Archive -LiteralPath $zip -DestinationPath $tempDir
+    # Not Expand-Archive: Windows PowerShell started under PowerShell 7 can inherit its PSModulePath and
+    # load its Archive module, which calls a .NET overload the .NET Framework lacks.
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    [System.IO.Compression.ZipFile]::ExtractToDirectory($zip, $tempDir)
     $payload = Join-Path (Join-Path $tempDir "claude-code-$Commit") 'claude-code'
     $deploy = Join-Path (Join-Path $payload 'deploy') 'deploy-config.ps1'
     if (-not (Test-Path -LiteralPath $deploy)) { throw "$archive has no claude-code/deploy/deploy-config.ps1" }
