@@ -35,6 +35,7 @@ expect_request() {
     fi
 }
 expect_request '{"tool_input":{"command":"sudo ls"}}' deny "$REASON_SUDO"
+expect_request '{"tool_name":"Bash","tool_input":{"command":"./agent-dashboard-server approve ABCD-EFGH"}}' deny "$REASON_DASHBOARD_ADMIN"
 expect_request '{"tool_input":{}}' allow "$REASON_ALLOW"
 expect_request '{}' allow "$REASON_ALLOW"
 expect_request '{"tool_name":"Bash","tool_input":{"command":"rm -rf $W"}}' deny "$REASON_RM"

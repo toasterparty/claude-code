@@ -88,6 +88,12 @@ GIT_SCRATCH_OPTION_PATTERN="$GIT_SCRATCH_MARKER"' -'
 
 SUDO_PATTERN="$WORD_START"'sudo'"$WORD_END"
 
+# agent-dashboard-server approve, revoke and sign-out-all write the dashboard's database directly, so
+# a session that ran one would admit a browser or cut a host off on its own. Any text between the
+# program and the subcommand may be options, so the subcommand counts wherever it follows in the same
+# statement, which also covers a path, env, and a shell's -c argument.
+DASHBOARD_ADMIN_PATTERN="$WORD_START"'agent-dashboard-server'"$EXE_SUFFIX"'[^;&|)]*[[:blank:]](approve|revoke|sign-out-all)'"$WORD_END"
+
 # The AskUserQuestion dialog shows each question as one paragraph with at most four options and no
 # room for a note, so questions go in a chat questionnaire that ends the turn instead.
 ASK_USER_QUESTION_TOOL='AskUserQuestion'
@@ -206,6 +212,7 @@ REASON_GIT='Commands that alter git state (index, HEAD, refs, stash, config) are
 REASON_GIT_PUSH='The remote is reserved for the user, even from a scratch clone under .agent/git/.'
 REASON_GIT_APPLY='git apply may not stage what it applies; drop --index, --cached and --3way.'
 REASON_SUDO='Elevation is not permitted. Give the user the command to run themselves, as ! <command> in the prompt, or hand them a script that needs it, untested.'
+REASON_DASHBOARD_ADMIN='agent-dashboard-server approve, revoke and sign-out-all decide who may reach the dashboard, so they are reserved for the user. Ask the user to run it from a plain shell, not a Claude session.'
 REASON_SSH='SSH keys are reserved for the user. Connect with ssh, scp or git, which load the keys themselves; of ~/.ssh, only config and known_hosts may be read.'
 REASON_GH='Only read-only gh queries and CI dispatch (gh workflow run, gh run rerun, gh run cancel) are permitted. Write anything to post, such as a PR body, comment or review, to .agent/outbox/ for the user.'
 REASON_BACKGROUND='Background work belongs in the run_in_background parameter, not in the shell.'
@@ -430,6 +437,12 @@ gate_decision() {
     if matches_ci "$git_text" "$SUDO_PATTERN"; then
         GATE_DECISION=deny
         GATE_REASON=$REASON_SUDO
+        return
+    fi
+
+    if matches_ci "$git_text" "$DASHBOARD_ADMIN_PATTERN"; then
+        GATE_DECISION=deny
+        GATE_REASON=$REASON_DASHBOARD_ADMIN
         return
     fi
 

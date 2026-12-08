@@ -94,6 +94,12 @@ $GitScratchOptionPattern = $GitScratchMarker + ' -'
 
 $SudoPattern = $WordStart + 'sudo' + $WordEnd
 
+# agent-dashboard-server approve, revoke and sign-out-all write the dashboard's database directly, so
+# a session that ran one would admit a browser or cut a host off on its own. Any text between the
+# program and the subcommand may be options, so the subcommand counts wherever it follows in the same
+# statement, which also covers a path, env, and a shell's -c argument.
+$DashboardAdminPattern = $WordStart + 'agent-dashboard-server(\.exe)?[^;&|)\r\n]*' + $Blank + '(approve|revoke|sign-out-all)' + $WordEnd
+
 # The AskUserQuestion dialog shows each question as one paragraph with at most four options and no
 # room for a note, so questions go in a chat questionnaire that ends the turn instead.
 $AskUserQuestionTool = 'AskUserQuestion'
@@ -214,6 +220,7 @@ $ReasonGit = 'Commands that alter git state (index, HEAD, refs, stash, config) a
 $ReasonGitPush = 'The remote is reserved for the user, even from a scratch clone under .agent/git/.'
 $ReasonGitApply = 'git apply may not stage what it applies; drop --index, --cached and --3way.'
 $ReasonSudo = 'Elevation is not permitted. Give the user the command to run themselves, as ! <command> in the prompt, or hand them a script that needs it, untested.'
+$ReasonDashboardAdmin = 'agent-dashboard-server approve, revoke and sign-out-all decide who may reach the dashboard, so they are reserved for the user. Ask the user to run it from a plain shell, not a Claude session.'
 $ReasonSsh = 'SSH keys are reserved for the user. Connect with ssh, scp or git, which load the keys themselves; of ~/.ssh, only config and known_hosts may be read.'
 $ReasonGh = 'Only read-only gh queries and CI dispatch (gh workflow run, gh run rerun, gh run cancel) are permitted. Write anything to post, such as a PR body, comment or review, to .agent/outbox/ for the user.'
 $ReasonBackground = 'Background work belongs in the run_in_background parameter, not in the shell.'
@@ -346,6 +353,10 @@ function Get-GateDecision($commandText, $toolName, $inBackground = $false) {
     # Quoted data, such as a search pattern naming sudo, is no call here either.
     if ($gitText -match $SudoPattern) {
         return @{ decision = 'deny'; reason = $ReasonSudo }
+    }
+
+    if ($gitText -match $DashboardAdminPattern) {
+        return @{ decision = 'deny'; reason = $ReasonDashboardAdmin }
     }
 
     if (Test-WritesInline $commandText) {

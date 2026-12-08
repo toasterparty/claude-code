@@ -97,7 +97,8 @@ try {
     New-Item -ItemType Directory -Path (Join-Path $dir '.agent') | Out-Null
     [System.IO.File]::WriteAllText((Join-Path $dir '.agent\AGENTS.md'), "memory caf$([char]0xE9)`n")
     $output = Invoke-Hook $Hook (@{ source = 'clear'; cwd = $dir } | ConvertTo-Json -Compress) | ConvertFrom-Json
-    Test-Case "Contents of $dir\.agent\AGENTS.md (project memory):`n`nmemory caf$([char]0xE9)" $output.hookSpecificOutput.additionalContext 'a non-ASCII directory and project memory pass through end to end'
+    $memoryPath = [System.IO.Path]::Combine($dir, '.agent', 'AGENTS.md')
+    Test-Case "Contents of $memoryPath (project memory):`n`nmemory caf$([char]0xE9)" $output.hookSpecificOutput.additionalContext 'a non-ASCII directory and project memory pass through end to end'
 
     # A repo root reaches the hook as git output, which PowerShell decodes on the console's code page.
     $accentedRepo = Join-Path $fixtureDir "repo-caf$([char]0xE9)"

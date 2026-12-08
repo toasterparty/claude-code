@@ -287,12 +287,29 @@ try {
 
     # The async refresh end to end through the poll entry point, with a fake claude first on PATH that
     # logs its arguments and the session variables it was handed.
+    # Windows runs a .cmd, which logs the command line as it came, with its quotes. Elsewhere the stub is
+    # an executable shell script named claude, which logs the arguments after the runtime has split them.
     $claudeLog = Join-Path $fixtureDir 'claude.log'
-    [System.IO.File]::WriteAllText((Join-Path $fakeBin 'claude.cmd'), (
-        "@echo off`r`n" +
-        "echo args=%* session=%CLAUDE_CODE_SESSION_ID% config=%CLAUDE_CONFIG_DIR%>>`"$claudeLog`"`r`n" +
-        "echo Current session: 27%% used - resets Nov 30, 6:30pm (America/Los_Angeles)`r`n"))
-    $env:PATH = "$fakeBin;$($savedEnv['PATH'])"
+    if ($IsWindowsHost) {
+        $fakeClaude = Join-Path $fakeBin 'claude.cmd'
+        [System.IO.File]::WriteAllText($fakeClaude, (
+            "@echo off`r`n" +
+            "echo args=%* session=%CLAUDE_CODE_SESSION_ID% config=%CLAUDE_CONFIG_DIR%>>`"$claudeLog`"`r`n" +
+            "echo Current session: 27%% used - resets Nov 30, 6:30pm (America/Los_Angeles)`r`n"))
+        $expectedClaudeArgs = 'args=--model haiku --settings "{\"disableAllHooks\":true}" --no-session-persistence -p /usage session= config=C:\fixture\home'
+    }
+    else {
+        $fakeClaude = Join-Path $fakeBin 'claude'
+        [System.IO.File]::WriteAllText($fakeClaude, (
+            "#!/bin/sh`n" +
+            "printf 'args=%s session=%s config=%s\n' `"`$*`" `"`${CLAUDE_CODE_SESSION_ID:-}`" `"`${CLAUDE_CONFIG_DIR:-}`" >> `"$claudeLog`"`n" +
+            "echo 'Current session: 27% used - resets Nov 30, 6:30pm (America/Los_Angeles)'`n"))
+        [System.IO.File]::SetUnixFileMode($fakeClaude, [System.IO.UnixFileMode]'UserRead, UserWrite, UserExecute')
+        $expectedClaudeArgs = 'args=--model haiku --settings {"disableAllHooks":true} --no-session-persistence -p /usage session= config=C:\fixture\home'
+    }
+    $env:PATH = $fakeBin + [System.IO.Path]::PathSeparator + $savedEnv['PATH']
+    $resolvedClaude = (Get-Command claude -CommandType Application | Select-Object -First 1).Source
+    if ($resolvedClaude -ne $fakeClaude) { throw "claude resolves to $resolvedClaude, not the stub $fakeClaude" }
     $env:CLAUDE_CODE_SESSION_ID = 's6'
     $env:CLAUDE_CONFIG_DIR = 'C:\fixture\home'
     Write-StateLine (Join-Path $state 'usage') "$($now - 600) 20 $resetsAt"
@@ -302,7 +319,7 @@ try {
     $refresh ='{"hook_event_name":"PostToolUse","session_id":"s6","tool_name":"Bash"}'
     Test-Case '' (Invoke-Hook $deployedPoll $refresh) 'refresh: prints nothing'
     Test-Case '' (Invoke-Hook $deployedPoll $refresh) 'refresh: prints nothing the second time'
-    Test-Case 'args=--model haiku --settings "{\"disableAllHooks\":true}" --no-session-persistence -p /usage session= config=C:\fixture\home' `
+    Test-Case $expectedClaudeArgs `
         ((Get-Content -LiteralPath $claudeLog) -join "`n") 'refresh: a stale cache runs claude once, with no hooks or saved transcript, keeping only CLAUDE_CONFIG_DIR'
     Test-Case 27 (Split-UsageLine (Get-FileLine (Join-Path $state 'usage'))).Pct 'refresh: the report lands in the cache'
     Test-Case 1 (Get-LogCount $state ' usage poll \d+ 27 \d+$') 'refresh: the reading is logged with its source'

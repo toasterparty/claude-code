@@ -44,7 +44,7 @@ Add a work item or a user task with:
 agent-dashboard item add --headline "<one line>" [--goal G3] [--kind work|user-task] [--sub "<line>"]... [--blocked-by 12,13] [--blocked-note "<text>"] [--model fable|opus|sonnet] [--before 14 | --after 14] [--report <name>]
 ```
 
-It prints `added #57 to G3`. The headline is one line, without tags. Each `--sub` is one sub-bullet line: `--sub "The inventory screen shares its draw call"` stores `- The inventory screen shares its draw call`, and a value that starts with spaces and `- ` is stored as given, nested one level deeper. `--report` links the item to the report of the run that opened it, as `practices/reports.md` describes.
+It prints `added #57 to G3`. The headline is one line of at most 100 characters, without tags; the command refuses a longer headline or goal title, so move the rest into a `--sub`. Each `--sub` is one sub-bullet line: `--sub "The inventory screen shares its draw call"` stores `- The inventory screen shares its draw call`, and a value that starts with spaces and `- ` is stored as given, nested one level deeper. `--report` links the item to the report of the run that opened it, as `practices/reports.md` describes.
 
 A document with several open points gets one item per point, each linking it, so the user can rank an urgent question above unrelated work. Group points that would be resolved together into one item.
 
@@ -115,7 +115,7 @@ A goal is a large milestone of a project, such as a phase, a release, or a ticke
 - **Never group by source or theme** - a feedback round, an audit's findings, a plan's packages, a wishlist, or a theme such as guards is a set of items in the milestone it advances, each linking the doc it came from
 - **Add a goal only for a new milestone** - one the user names, or one a design doc defines, such as its next phase. Otherwise put an item in the open goal it advances, and one that fits none in the project's one `General` goal
 
-`agent-dashboard goal add --title "<title>" [--objective "<one paragraph>"] [--before G1 | --after G1]` prints `added G7`, and `goal rename G3 --title "<title>"` renames one. The server dates a goal on every change to its items, which tells `/consult agenda` which goals have gone quiet.
+`agent-dashboard goal add --title "<title>" [--objective "<one paragraph>"] [--before G1 | --after G1]` prints `added G7`, and `goal rename G3 --title "<title>"` renames one, a title of at most 100 characters. The server dates a goal on every change to its items, which tells `/consult agenda` which goals have gone quiet.
 
 Every goal but `General` has an objective: one paragraph on one line saying what the goal achieves and the criteria that make it done. It tells each session working the goal what the work is for and when to stop, and the user reads and edits it on the goal's view of the project page.
 - **Drafting** - a goal without one ends with ` - no objective yet` in `goals`. Before other work in it, draft one from its title, its items, and the docs they link, never adding scope its items do not support, and record it with `agent-dashboard goal objective G3 --text "<one paragraph>"`. A new goal gets one at once, through `goal add --objective`. `goal objective` also rewrites an objective an agent wrote, where the work showed it wrong

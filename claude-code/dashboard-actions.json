@@ -8,19 +8,35 @@
       "prompt": "/next {item}"
     },
     {
+      "id": "ask-decision",
+      "label": "Ask about this",
+      "where": "item",
+      "when": "item_is_open_decision",
+      "prompt": "Answer my question about decision {item}, which \"agent-dashboard item show {item}\" prints. The decision stays mine: do not answer, edit, drop, or close it, and raise no new decision. End your turn with the answer as your final message.\n\nMy question: {input.question}",
+      "inputs": [
+        {"id": "question", "label": "Your question", "type": "text", "required": true}
+      ],
+      "access": "read"
+    },
+    {
       "id": "work-goal",
       "label": "Work the next items",
       "where": "goal",
       "when": "goal_has_doable",
-      "prompt": "/next {goal}"
+      "prompt": "/next {input.items}",
+      "inputs": [
+        {"id": "items", "label": "Items to work, or none for every doable item", "type": "items"}
+      ]
     },
     {
       "id": "orchestrate-goal",
       "label": "Orchestrate this goal",
       "where": "goal",
       "when": "goal_has_doable",
-      "prompt": "/orchestrate the open work of {goal} \"{goal_title}\" {field}",
-      "field": {"label": "Anything to add to the objective"},
+      "prompt": "/orchestrate the open work of {goal} \"{goal_title}\" {input.notes}",
+      "inputs": [
+        {"id": "notes", "label": "Anything to add to the objective", "type": "text"}
+      ],
       "model": "opus"
     },
     {
@@ -28,8 +44,10 @@
       "label": "Consult me on this goal",
       "where": "goal",
       "when": "always",
-      "prompt": "/consult {goal} \"{goal_title}\" {field}",
-      "field": {"label": "What to settle"},
+      "prompt": "/consult {goal} \"{goal_title}\" {input.subject}",
+      "inputs": [
+        {"id": "subject", "label": "What to settle", "type": "text"}
+      ],
       "access": "read"
     },
     {
@@ -37,8 +55,21 @@
       "label": "Refine",
       "where": "goal",
       "when": "always",
-      "prompt": "/refine {field}",
-      "field": {"label": "Scope, or leave blank to be offered one"}
+      "prompt": "/refine {input.mode} {input.scope}",
+      "inputs": [
+        {"id": "scope", "label": "Scope, or leave blank to be offered one", "type": "text"},
+        {
+          "id": "mode",
+          "label": "Mode",
+          "type": "choice",
+          "choices": [
+            {"value": "autonomous", "label": "Autonomous: works while you are away"},
+            {"value": "guided", "label": "Guided: stops to ask you"}
+          ],
+          "default": "autonomous",
+          "required": true
+        }
+      ]
     },
     {
       "id": "triage-notes",

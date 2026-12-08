@@ -151,6 +151,36 @@ allow	grep -n 'sudo\|ssh' notes.md
 allow	git log --grep "sudo"
 deny	echo 'sudo ls' | bash
 
+# The dashboard server's admin subcommands are the user's alone, in every spelling of the program
+deny	agent-dashboard-server approve ABCD-EFGH
+deny	agent-dashboard-server revoke laptop
+deny	agent-dashboard-server sign-out-all
+deny	/home/toaster/git/agent-dashboard/build/target/release/agent-dashboard-server approve ABCD-EFGH
+deny	./agent-dashboard-server approve ABCD-EFGH
+deny	build/target/debug/agent-dashboard-server.exe revoke laptop
+deny	AGENT-DASHBOARD-SERVER sign-out-all
+deny	env RUST_LOG=debug agent-dashboard-server approve ABCD-EFGH
+deny	env -i /usr/local/bin/agent-dashboard-server sign-out-all
+deny	sudo -u toaster agent-dashboard-server approve ABCD-EFGH
+deny	bash -c 'agent-dashboard-server approve ABCD-EFGH'
+deny	sh -c "cd /srv && ./agent-dashboard-server revoke laptop"
+deny	cd /srv && agent-dashboard-server approve ABCD-EFGH --data-dir data
+deny	agent-dashboard-server --data-dir data approve ABCD-EFGH
+deny	echo hi; agent-dashboard-server sign-out-all
+deny	echo ABCD-EFGH | xargs agent-dashboard-server approve
+deny	ls<NL>agent-dashboard-server approve ABCD-EFGH
+allow	agent-dashboard-server serve --listen 127.0.0.1:5198
+allow	agent-dashboard-server --help
+allow	agent-dashboard-server snapshot --help
+allow	/usr/local/bin/agent-dashboard-server serve --data-dir data
+allow	agent-dashboard-server serve && echo approve
+allow	agent-dashboard-server serve | grep approve
+allow	agent-dashboard approve ABCD-EFGH
+allow	cargo build -p agent-dashboard-server
+allow	grep -n 'agent-dashboard-server approve' notes.md
+allow	git log --grep "agent-dashboard-server revoke"
+allow	cat <<'EOF'<NL>agent-dashboard-server sign-out-all<NL>EOF
+
 # An inline interpreter script that writes files skips the Edit and Write hooks
 deny	node -e 'const fs=require("fs");fs.writeFileSync("a.ts","x")'
 deny	python3 -c "open('a.txt', 'w').write('x')"

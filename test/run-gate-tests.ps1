@@ -26,6 +26,7 @@ foreach ($line in Get-Content (Join-Path $PSScriptRoot 'gate-cases.tsv')) {
 # The hook end to end: a PreToolUse request on stdin, its decision on stdout.
 $requests = @(
     @{ json = '{"tool_input":{"command":"sudo ls"}}'; decision = 'deny'; reason = $ReasonSudo }
+    @{ json = '{"tool_name":"Bash","tool_input":{"command":"./agent-dashboard-server approve ABCD-EFGH"}}'; decision = 'deny'; reason = $ReasonDashboardAdmin }
     @{ json = '{"tool_input":{}}'; decision = 'allow'; reason = $ReasonAllow }
     @{ json = '{}'; decision = 'allow'; reason = $ReasonAllow }
     @{ json = '{"tool_name":"Bash","tool_input":{"command":"rm -rf $W"}}'; decision = 'deny'; reason = $ReasonRm }

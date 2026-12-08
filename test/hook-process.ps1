@@ -1,11 +1,15 @@
 # Dot-sourced by the .ps1 runners to run a hook end to end the way Claude Code does.
 
-# Starts $hook under Windows PowerShell 5.1 with $request as UTF-8 on stdin, and returns the process
-# for Receive-Hook. The hidden console starts on the OEM code page, as Claude Code's hooks do, whatever
-# the caller's console uses.
+# $IsWindows exists only from PowerShell 6, so the platform is read from .NET, which Windows PowerShell 5.1 has.
+$IsWindowsHost = [System.Environment]::OSVersion.Platform -eq [System.PlatformID]::Win32NT
+$HookShell = if ($IsWindowsHost) { 'powershell' } else { 'pwsh' }
+
+# Starts $hook under Windows PowerShell 5.1 (pwsh off Windows, which has no 5.1) with $request as UTF-8
+# on stdin, and returns the process for Receive-Hook. The hidden console starts on the OEM code page, as
+# Claude Code's hooks do, whatever the caller's console uses.
 function Start-Hook([string]$hook, [string]$request) {
     $encoding = [System.Text.UTF8Encoding]::new($false)
-    $start = [System.Diagnostics.ProcessStartInfo]::new('powershell', "-NoProfile -NonInteractive -File `"$hook`"")
+    $start = [System.Diagnostics.ProcessStartInfo]::new($HookShell, "-NoProfile -NonInteractive -File `"$hook`"")
     $start.UseShellExecute = $false
     $start.CreateNoWindow = $true
     $start.RedirectStandardInput = $true
