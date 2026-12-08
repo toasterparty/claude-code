@@ -257,19 +257,9 @@ try {
     Test-Case $reserveNotice (Get-HookContext (New-ToolCall 's10')) 'end to end: the reserve notice follows the early warning'
 
     # A batch of read-only Bash calls runs at once, so the hooks of several calls by one agent may each
-    # find its marker absent. Started by hand rather than through Invoke-Hook, which waits for each.
-    $calls = foreach ($i in 1..8) {
-        $start = [System.Diagnostics.ProcessStartInfo]::new('powershell', "-NoProfile -NonInteractive -File `"$deployedHook`"")
-        $start.UseShellExecute = $false
-        $start.CreateNoWindow = $true
-        $start.RedirectStandardInput = $true
-        $start.RedirectStandardOutput = $true
-        $call = [System.Diagnostics.Process]::Start($start)
-        $call.StandardInput.Write((New-ToolCall 's7'))
-        $call.StandardInput.Close()
-        $call
-    }
-    $notices = @(foreach ($call in $calls) { $call.StandardOutput.ReadToEnd(); $call.WaitForExit() }) | Where-Object { $_ }
+    # find its marker absent. Every call starts before any is waited for.
+    $calls = foreach ($i in 1..8) { Start-Hook $deployedHook (New-ToolCall 's7') }
+    $notices = @(foreach ($call in $calls) { Receive-Hook $call }) | Where-Object { $_ }
     Test-Case 1 @($notices).Count 'end to end: of concurrent tool calls by one agent, one hears the notice'
     Write-StateLine (Join-Path $sessions 's8\main.notice') 'hibernate 1000'
     Test-Case $reserveNotice (Get-HookContext (New-ToolCall 's8')) 'end to end: an agent told of an earlier pause hears of the next one'

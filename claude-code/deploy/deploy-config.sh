@@ -114,7 +114,8 @@ merge_settings() {
     local current='{}' resolved="$work_dir/settings.resolved.json" merged="$work_dir/settings.merged.json"
     [[ -f $target ]] && current="$(cat "$target")"
     resolve_hook_placeholders "$tracked" > "$resolved"
-    if ! jq -s '.[0] * .[1]' <(printf '%s' "$current") "$resolved" > "$merged"; then
+    # On stdin, since a native Windows jq cannot open a process substitution.
+    if ! printf '%s' "$current" | jq -s '.[0] * .[1]' - "$resolved" > "$merged"; then
         printf 'Warning: %s is not valid JSON, left untouched\n' "$target" >&2
         return 0
     fi

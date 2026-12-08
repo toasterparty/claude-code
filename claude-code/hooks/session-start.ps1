@@ -56,11 +56,15 @@ function Get-FileSection($path, $label) {
 }
 
 function Get-RepoContext($root) {
-    $memory = Get-FileSection (Join-Path $root '.agent/AGENTS.md') 'project memory'
-    $docIndex = Get-FileSection (Join-Path $root '.agent/doc/index.md') $DocIndexLabel
-    $governance = Get-FileSection (Join-Path $root 'doc/maintainer/governance.md') $GovernanceLabel
-    $personalGovernance = Get-FileSection (Join-Path $root '.agent/governance.md') $PersonalGovernanceLabel
-    (@($memory, $docIndex, $governance, $personalGovernance) | Where-Object { $_ }) -join "`n`n"
+    # Collected from the output stream, never from variables: Windows PowerShell pipes nothing from an
+    # array whose first two elements came from functions that returned nothing.
+    $sections = @(
+        Get-FileSection (Join-Path $root '.agent/AGENTS.md') 'project memory'
+        Get-FileSection (Join-Path $root '.agent/doc/index.md') $DocIndexLabel
+        Get-FileSection (Join-Path $root 'doc/maintainer/governance.md') $GovernanceLabel
+        Get-FileSection (Join-Path $root '.agent/governance.md') $PersonalGovernanceLabel
+    )
+    $sections -join "`n`n"
 }
 
 # An install that predates the stamp, or main unreachable, leaves a commit empty and the config alone.

@@ -1,0 +1,2 @@
+# The test runners and .sh scripts read CRLF as data, so core.autocrlf must not add it.
+* text=auto eol=lf
