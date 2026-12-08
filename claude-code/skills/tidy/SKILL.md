@@ -34,7 +34,7 @@ Read `practices/agenda.md` first. In a project not yet added, where `agent-dashb
 
 Bring every item to the agenda's item format with `agent-dashboard item edit`. Turn a dependency or user task stated in prose into its flag, such as "after the redesign" into `--add-blocked-by` the redesign's ID, or "have the user confirm in game" into `--kind user-task`. Cut a headline that carries more than its one point to that point, moving its context into sub-bullets with `--add-sub`, or into the linked doc where it is longer than a few short lines.
 
-This pass stays mechanical: it adds no items and judges no task. Turning inbox assets into items is `/triage`'s work, and finding other gaps, stale tasks, and a better order is `/consult agenda`'s. Where `inbox/` holds an asset no triage report lists, suggest `/triage` in the closing lines.
+This pass stays mechanical: it adds no items and judges no goal. Turning inbox assets into items is `/triage`'s work, and finding other gaps, stale goals, and a better order is `/consult agenda`'s. Where `inbox/` holds an asset no triage report lists, suggest `/triage` in the closing lines.
 
 ## 5. Generalize
 Rewrite surviving scripts and docs so an agent on another task can use them: strip one-off paths, task-specific names, and hardcoded inputs in favor of arguments. Leave files that are already general unedited.

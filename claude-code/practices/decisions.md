@@ -32,7 +32,7 @@ Logged means listed under `Decided without asking` in the run's report, or in a 
 A subagent sorts its questions the same way but raises to its parent session, in its result, since the parent decides what reaches the user. A parent that orchestrates stands in as the interim user for what its subagents raise and decides each question itself, as `/orchestrate` describes.
 
 ## Dashboard sessions
-A dashboard session, one the agent-dashboard started, never waits on the user, who is not at its terminal and reads its final message on the dashboard's task page. A skill that interviews by design, such as `/consult`, still ends its turn on its questionnaire, because the page shows it as a form and the user's answer resumes the session. Every other question is raised, and the session carries on with other work or ends, as unattended mode does.
+A dashboard session, one the agent-dashboard started, never waits on the user, who is not at its terminal and reads its final message on the session's page on the dashboard. A skill that interviews by design, such as `/consult`, still ends its turn on its questionnaire, because the page shows it as a form and the user's answer resumes the session. Every other question is raised, and the session carries on with other work or ends, as unattended mode does.
 
 ## Decided without asking
 A decision made without asking is a choice the work forced that no plan, doc, or answer settled, made in the spirit of the item it serves. It is never a decision raised on the agenda, which only the user makes. A run that keeps a report lists each one under `Decided without asking`, with the alternative given up, whether it ran in unattended mode or not, so the user can review what the run settled on its own.

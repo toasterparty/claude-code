@@ -8,34 +8,34 @@
       "prompt": "/next {item}"
     },
     {
-      "id": "work-task",
+      "id": "work-goal",
       "label": "Work the next items",
-      "where": "task",
-      "when": "task_has_doable",
-      "prompt": "/next {task}"
+      "where": "goal",
+      "when": "goal_has_doable",
+      "prompt": "/next {goal}"
     },
     {
-      "id": "orchestrate-task",
-      "label": "Orchestrate this task",
-      "where": "task",
-      "when": "task_has_doable",
-      "prompt": "/orchestrate the open work of {task} \"{task_title}\" {field}",
+      "id": "orchestrate-goal",
+      "label": "Orchestrate this goal",
+      "where": "goal",
+      "when": "goal_has_doable",
+      "prompt": "/orchestrate the open work of {goal} \"{goal_title}\" {field}",
       "field": {"label": "Anything to add to the objective"},
       "model": "opus"
     },
     {
-      "id": "consult-task",
-      "label": "Consult me on this task",
-      "where": "task",
+      "id": "consult-goal",
+      "label": "Consult me on this goal",
+      "where": "goal",
       "when": "always",
-      "prompt": "/consult {task} \"{task_title}\" {field}",
+      "prompt": "/consult {goal} \"{goal_title}\" {field}",
       "field": {"label": "What to settle"},
       "access": "read"
     },
     {
       "id": "refine",
       "label": "Refine",
-      "where": "task",
+      "where": "goal",
       "when": "always",
       "prompt": "/refine {field}",
       "field": {"label": "Scope, or leave blank to be offered one"}

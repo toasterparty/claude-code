@@ -7,10 +7,10 @@ A run writes its report as a local draft and submits it through `agent-dashboard
 Start the report before the run's first edit, so its commit names the tree the run inherited:
 
 ```
-agent-dashboard report start --skill <skill> [--subject <slug>] [--task T3]
+agent-dashboard report start --skill <skill> [--subject <slug>] [--goal G3]
 ```
 
-The server claims the next name, `YYYYMMDD<seq>-<skill>[-<subject>]` such as `20261120a-consult-agenda-ids`, and the command writes the draft `<project root>/.agent/reports/<name>.md` holding the front matter fields it can supply, then prints the draft's path. `<seq>` is the day's run sequence across every report of the project, so names sort in run order. Pass `--subject` only where the run has a natural subject, a few lowercase hyphenated words: a `/consult` subject, or the component a scoped `/refine` covers. A run over a diff or the whole agenda has none. `--task` names the task the run works in, which a dashboard session already has set, as `practices/agenda.md` describes.
+The server claims the next name, `YYYYMMDD<seq>-<skill>[-<subject>]` such as `20261120a-consult-agenda-ids`, and the command writes the draft `<project root>/.agent/reports/<name>.md` holding the front matter fields it can supply, then prints the draft's path. `<seq>` is the day's run sequence across every report of the project, so names sort in run order. Pass `--subject` only where the run has a natural subject, a few lowercase hyphenated words: a `/consult` subject, or the component a scoped `/refine` covers. A run over a diff or the whole agenda has none. `--goal` names the goal the run works in, which a dashboard session already has set, as `practices/agenda.md` describes.
 
 Then `Read` the draft and complete it in one `Write`, unless the skill says to fill it as the run goes. `.agent/reports/` holds drafts only: submitting one uploads and deletes it.
 
@@ -23,7 +23,7 @@ branch: main
 commit: 8464ba4-dirty
 subject: hud-blending
 config: 8bc3aaa
-task: T3
+goal: G3
 scope: [src/hud/, src/pause.rs]
 result: ae17b34c530b39545cd61b5362599b5bacbe12c5
 mode: autonomous
@@ -33,7 +33,7 @@ closed: [9]
 ---
 ```
 
-The command writes `skill`, `date`, `branch`, `commit` (suffixed `-dirty` when tracked files had uncommitted changes), `subject`, `config`, the short commit of the deployed Claude configuration, so an outcome can be tied to the rules that produced it, and `task`, each where it is known. The run adds the rest:
+The command writes `skill`, `date`, `branch`, `commit` (suffixed `-dirty` when tracked files had uncommitted changes), `subject`, `config`, the short commit of the deployed Claude configuration, so an outcome can be tied to the rules that produced it, and `goal`, each where it is known. The run adds the rest:
 - `scope` - what the run covered, as paths or a diff spec such as `git diff main`, where the skill has a scope
 - `result` - where `scope` is a list of paths, the output of `bash practices/reports/scope-hash.sh --repo <repo> <path>...` for those paths, taken after the run's last edit. A later run reruns it on the report's `scope` paths, and output equal to `result` means the scope is unchanged since that run, which `commit` cannot show: it names the tree the run inherited, before the run's own edits. A report with no `result`, or whose `scope` names a path that no longer exists, counts as changed. A diff-spec scope gets no `result`
 - `mode` - the mode the run used, in the skill's own word for it, such as `guided` or `autonomous`, where the skill has modes
@@ -55,5 +55,5 @@ A subagent closes its own run the same way and names the submitted report in its
 
 ## Earlier reports
 A submitted report never changes. The server counts it archived once every item it opened is closed, and open until then, so no report moves anywhere. Read earlier ones with:
-- `agent-dashboard report list [--skill <skill>] [--grep <text>] [--open]` - submitted reports, newest first, one line each, as `20261206a-next-hud.md T3 opened [14, 15] closed [9] open` (or `archived`). `--grep` keeps reports whose stored text holds the text, case-insensitively, and `--open` keeps reports with an item still open
+- `agent-dashboard report list [--skill <skill>] [--grep <text>] [--open]` - submitted reports, newest first, one line each, as `20261206a-next-hud.md G3 opened [14, 15] closed [9] open` (or `archived`). `--grep` keeps reports whose stored text holds the text, case-insensitively, and `--open` keeps reports with an item still open
 - `agent-dashboard report show <name>` - one report's stored text
