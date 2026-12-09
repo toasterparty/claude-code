@@ -41,7 +41,7 @@ Each question:
 - **Stays neutral** - recommend an option, with the reason, only where it is strongly advisable
 - **Shows its history** - revisiting a decision quotes it, from a report or the session, and says why it is back
 
-A dashboard session can still be answered: its questionnaire reaches the user as a form, as `Dashboard sessions` in `practices/decisions.md` describes. Where nobody can answer (a subagent, or a headless run the dashboard did not start), close the run as `Closing a run` in `practices/reports.md` describes, raising each question as a decision, with your lean marked `(Recommended)`, as `Decisions` in `practices/agenda.md` describes, and listing each under `Open` in the report body Step 4 gives. Then stop. A subagent returns those questions to its parent session instead of raising them, as `practices/agenda.md` says.
+A dashboard session can still be answered: its questionnaire reaches the user as a form, as `Dashboard sessions` in `practices/decisions.md` describes. Where nobody can answer (a subagent, or a headless run the dashboard did not start), close the run as `Closing a run` in `practices/reports.md` describes, raising each question as a decision, with your lean marked recommended, as `Decisions` in `practices/agenda.md` describes, and listing each under `Open` in the report body Step 4 gives. Then stop. A subagent returns those questions to its parent session instead of raising them, as `practices/agenda.md` says.
 
 ## 4. Close
 Flag answers that conflict with each other, the standards, or research findings, and ask the user to resolve them in another round.

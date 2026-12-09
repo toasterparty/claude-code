@@ -61,6 +61,18 @@ check './session-start.sh ' "$(list_entries "$home/hooks")" 'a payload directory
 check 'session' "$(cat "$home/projects/log")" 'an entry outside the payload is kept'
 check 'new kept' "$(jq -r '"\(.tracked) \(.mine)"' "$home/settings.json")" 'tracked settings win and user settings are kept'
 
+# The statusLine an earlier deploy registered for the retired status-line hook goes, and one the user wrote stays.
+home="$fixture_dir/retired-status-line"
+mkdir -p "$home"
+printf '{"statusLine":{"type":"command","command":"bash \\"/home/u/.claude/hooks/status-line.sh\\""},"mine":"kept"}\n' > "$home/settings.json"
+check ok "$(deploy "$payload" "$home")" 'a home with the retired status line deploys'
+check 'null kept' "$(jq -r '"\(.statusLine) \(.mine)"' "$home/settings.json")" 'the retired status line is dropped and other settings are kept'
+home="$fixture_dir/own-status-line"
+mkdir -p "$home"
+printf '{"statusLine":{"type":"command","command":"my-line.sh"}}\n' > "$home/settings.json"
+check ok "$(deploy "$payload" "$home")" 'a home with its own status line deploys'
+check 'my-line.sh' "$(jq -r '.statusLine.command' "$home/settings.json")" 'a status line the user wrote is kept'
+
 # A settings.json the deploy cannot parse is left as it was.
 home="$fixture_dir/bad-settings"
 mkdir -p "$home"

@@ -13,11 +13,13 @@
 #
 # State lives in <claude home>\session-reserve\, times in epoch seconds:
 #   usage                          "<fetched_at> <used_pct> <resets_at>", or "<fetched_at> none" for an
-#                                  account without a 5-hour limit, from the status line or the refresh.
+#                                  account without a 5-hour limit, from the refresh.
 #                                  Within one window the highest reading stands
+#   usage-week                     the 7-day window in the same format, from the same refresh. Only
+#                                  agent-dashboard reads it, for display
 #   polled_at, poll.lock           when the refresh last ran claude, and the lock held while it runs
 #   pruned_at                      when the poll last pruned sessions\
-#   log, log.old                   "<epoch> usage <source> <usage line>" when a reading moves the
+#   log, log.old                   "<epoch> <cache file> <source> <usage line>" when a reading moves the
 #                                  percentage or the reset, "<epoch> notice <session> <agent> <pause>" when
 #                                  an agent is told, "<epoch> consent <session> <pause>" when a prompt
 #                                  lifts a pause. log becomes log.old past $LogMaxBytes
@@ -29,7 +31,7 @@
 #
 # Every change here is mirrored in session-reserve.sh, and test/session-reserve-cases.tsv must pass on both.
 param(
-    # Load the policy without reading stdin, which is how the tests, the status line, and the poll use it.
+    # Load the policy without reading stdin, which is how the tests and the poll use it.
     [switch]$LibraryOnly
 )
 
@@ -62,7 +64,10 @@ $IdPattern = '^[A-Za-z0-9_-]+$'
 $EpochPattern = '^[0-9]+$'
 $TaskNotificationPattern = '^\s*<task-notification>'
 $HibernateCommandPattern = '^\s*/hibernate(\s|$)'
-$UsageReportPattern = '^Current session: ([0-9]+)% used.* resets ([A-Z][a-z]{2}) ([0-9]{1,2}), ([0-9]{1,2})(:([0-9]{2}))?(am|pm)'
+# The /usage report's lines for the 5-hour and 7-day windows, each followed by $UsageFiguresPattern.
+$SessionReportLabel = 'Current session:'
+$WeekReportLabel = 'Current week (all models):'
+$UsageFiguresPattern = '^ ([0-9]+)% used.* resets ([A-Z][a-z]{2}) ([0-9]{1,2}), ([0-9]{1,2})(:([0-9]{2}))?(am|pm)'
 
 $EarlyNotice = "Session reserve: this account has used {0}% of its 5-hour usage window, which resets in {1} minutes. The last 10% stays free for the user's own tasks, so start no new subagents or large tasks, finish the unit of work you are on, and expect a wrap-up notice at $ThresholdPct%."
 $ReserveReason = "Session reserve: this account has used {0}% of its 5-hour usage window, so the rest stays free for the user's own tasks until the window resets in {1} minutes."
@@ -194,7 +199,7 @@ function Save-NewFile([string]$path, [string]$line) {
 }
 
 # Returns the usage cache line to store when a new reading meets the stored one. Within one window the
-# higher percentage stands, since a status line refresh in an idle session can lag behind, so no agent
+# higher percentage stands, since a reading that lags behind must not lift a pause, so no agent
 # hears one pause twice. A no-limit verdict, likelier a failed /usage run, never displaces an open
 # window. The line always takes the new fetched_at.
 function Get-MergedUsage([string]$stored, [string]$new) {
@@ -229,13 +234,13 @@ function Save-LogEntry([string]$stateDir, [string]$entry) {
     }
 }
 
-# Merges a reading into the usage cache and replaces the file in one rename, so a reader never sees half
-# a line. A writer racing another may still lose the higher reading, which costs one repeated notice. A
-# reading that moves the percentage or the reset goes in the log, as "usage <source> <line>", where source
-# is "status-line" or "poll".
-function Save-UsageCache([string]$stateDir, [string]$line, [string]$source) {
+# Merges a reading into a usage cache file, usage unless named, and replaces the file in one rename, so a
+# reader never sees half a line. A writer racing another may still lose the higher reading, which costs
+# one repeated notice. A reading that moves the percentage or the reset goes in the log, as
+# "<file> <source> <line>", where source names the writer, as "poll".
+function Save-UsageCache([string]$stateDir, [string]$line, [string]$source, [string]$file = 'usage') {
     [void][System.IO.Directory]::CreateDirectory($stateDir)
-    $path = [System.IO.Path]::Combine($stateDir, 'usage')
+    $path = [System.IO.Path]::Combine($stateDir, $file)
     $storedLine = Get-FileLine $path
     $merged = Get-MergedUsage $storedLine $line
     $temp = "$path.$PID"
@@ -244,7 +249,7 @@ function Save-UsageCache([string]$stateDir, [string]$line, [string]$source) {
     $before = Split-UsageLine $storedLine
     $after = Split-UsageLine $merged
     if ($before.Pct -cne $after.Pct -or $before.ResetsAt -cne $after.ResetsAt) {
-        Save-LogEntry $stateDir "usage $source $merged"
+        Save-LogEntry $stateDir "$file $source $merged"
     }
 }
 
@@ -301,14 +306,15 @@ function ConvertTo-ZoneEpoch([string]$text, [System.TimeZoneInfo]$zone) {
     return [System.DateTimeOffset]::new($parsed, $zone.GetUtcOffset($parsed)).ToUnixTimeSeconds()
 }
 
-# Returns "<used_pct> <resets_at>" from the Current session line of a /usage report, "none" when the
-# report has no such line, as for an account without a 5-hour limit, or '' when the line does not parse.
-# The report gives a month and day in the machine's time zone, which takes the year of now. The tests
-# pass a zone, since they cannot set this process's own.
-function Get-UsageFromReport([string]$report, [long]$now, [System.TimeZoneInfo]$zone = [System.TimeZoneInfo]::Local) {
-    $line = $report -split "`r?`n" | Where-Object { $_.StartsWith('Current session:', [System.StringComparison]::Ordinal) } | Select-Object -First 1
+# Returns "<used_pct> <resets_at>" from the line of a /usage report that starts with label,
+# $SessionReportLabel or $WeekReportLabel, "none" when the report has no such line, as for an account
+# without that limit, or '' when the line does not parse. The report gives a month and day in the
+# machine's time zone, which takes the year of now. The tests pass a zone, since they cannot set this
+# process's own.
+function Get-UsageFromReport([string]$report, [long]$now, [string]$label, [System.TimeZoneInfo]$zone = [System.TimeZoneInfo]::Local) {
+    $line = $report -split "`r?`n" | Where-Object { $_.StartsWith($label, [System.StringComparison]::Ordinal) } | Select-Object -First 1
     if (-not $line) { return 'none' }
-    if ($line -cnotmatch $UsageReportPattern) { return '' }
+    if ($line.Substring($label.Length) -cnotmatch $UsageFiguresPattern) { return '' }
     $pct = $Matches[1]
     $date = '{0} {1}' -f $Matches[2], $Matches[3]
     $minute = if ($Matches[6]) { $Matches[6] } else { '00' }
@@ -334,8 +340,9 @@ function Get-PollInterval([long]$now, [string]$usage) {
     return $PollIntervalS
 }
 
-# True when the refresh should run claude. A reading at or past the threshold needs no refresh before
-# its reset, since usage only grows.
+# True when the refresh should run claude, given the usage cache line. A 5-hour reading
+# at or past the threshold needs no refresh before its reset, since usage only grows. Otherwise the
+# 5-hour reading's age decides, since a poll writes the 7-day reading beside it.
 function Test-PollDue([long]$now, [string]$usage, [string]$polledAt) {
     $interval = Get-PollInterval $now $usage
     if ($polledAt -cmatch $EpochPattern -and $now - [long]$polledAt -lt $interval) { return $false }
@@ -344,6 +351,13 @@ function Test-PollDue([long]$now, [string]$usage, [string]$polledAt) {
     if ($fields.Pct -ceq 'none') { return $now - [long]$fields.FetchedAt -ge $NoLimitRecheckS }
     if ((Get-Pause $now '' '' $usage) -ceq 'reserve') { return $false }
     return $now - [long]$fields.FetchedAt -ge $interval
+}
+
+# Test-PollDue on the files of a state directory.
+function Test-PollDueIn([string]$stateDir, [long]$now) {
+    $usage = Get-FileLine ([System.IO.Path]::Combine($stateDir, 'usage'))
+    $polledAt = Get-FileLine ([System.IO.Path]::Combine($stateDir, 'polled_at'))
+    return Test-PollDue $now $usage $polledAt
 }
 
 # Takes the poll lock, a file created only where absent, holding the epoch it was taken at. A lock older
@@ -398,24 +412,25 @@ function Get-UsageReport {
     return $stdout.Result + $stderr.Result
 }
 
-# Runs claude for a /usage report and caches what it shows, when a poll is due and no other process
-# holds the poll lock. A run that times out, fails to start, or prints a Current session line this
-# cannot parse leaves the cache as it was, and the next try waits Get-PollInterval seconds.
+# Runs claude for a /usage report and caches both windows it shows, when a poll is due and no other
+# process holds the poll lock. A run that times out or fails to start leaves the cache as it was, as does
+# a window's line this cannot parse for that window, and the next try waits Get-PollInterval seconds.
 function Update-UsageCache([string]$stateDir, [long]$now) {
-    $usagePath = [System.IO.Path]::Combine($stateDir, 'usage')
     $polledPath = [System.IO.Path]::Combine($stateDir, 'polled_at')
     $lock = [System.IO.Path]::Combine($stateDir, 'poll.lock')
-    if (-not (Test-PollDue $now (Get-FileLine $usagePath) (Get-FileLine $polledPath))) { return }
+    if (-not (Test-PollDueIn $stateDir $now)) { return }
     [void][System.IO.Directory]::CreateDirectory($stateDir)
     if (-not (Enter-PollLock $lock $now)) { return }
     try {
         # Another process may have polled between the check above and taking the lock.
-        if (-not (Test-PollDue $now (Get-FileLine $usagePath) (Get-FileLine $polledPath))) { return }
+        if (-not (Test-PollDueIn $stateDir $now)) { return }
         [System.IO.File]::WriteAllText($polledPath, "$now`n")
         $report = Get-UsageReport
         if ($null -eq $report) { return }
-        $usage = Get-UsageFromReport $report $now
+        $usage = Get-UsageFromReport $report $now $SessionReportLabel
         if ($usage) { Save-UsageCache $stateDir "$now $usage" 'poll' }
+        $week = Get-UsageFromReport $report $now $WeekReportLabel
+        if ($week) { Save-UsageCache $stateDir "$now $week" 'poll' 'usage-week' }
     }
     finally {
         Exit-PollLock $lock

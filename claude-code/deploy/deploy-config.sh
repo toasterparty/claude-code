@@ -10,6 +10,8 @@ shopt -s nullglob
 LOCK_NAME='.deploy.lock'
 STAMP_NAME='.deployed-commit'
 SETTINGS_NAME='settings.json'
+# Matches the command of the statusLine entry that earlier deploys registered.
+RETIRED_STATUS_LINE_PATTERN='hooks[/\\]status-line\.(sh|ps1)'
 LOCK_WAIT_S=10
 # A deploy takes well under a second, so a lock this old belongs to a deploy that was killed.
 STALE_LOCK_MIN=2
@@ -91,7 +93,7 @@ swap_entries() {
     done
 }
 
-# Hook and status line commands need an absolute path, which only exists once the Claude home is known,
+# Hook commands need an absolute path, which only exists once the Claude home is known,
 # so the tracked settings.json carries a placeholder instead. The agent-dashboard hook names the binary
 # where the dashboard's install-and-add line puts it (~/.local/bin), the same for every Claude home of the user.
 resolve_hook_placeholders() {
@@ -99,15 +101,15 @@ resolve_hook_placeholders() {
         --arg guidance_gate "bash \"$claude_dir/hooks/guidance-gate.sh\"" \
         --arg session_start "bash \"$claude_dir/hooks/session-start.sh\"" \
         --arg agenda_reminder "bash \"$claude_dir/hooks/agenda-reminder.sh\"" \
-        --arg status_line "bash \"$claude_dir/hooks/status-line.sh\"" \
         --arg session_reserve "bash \"$claude_dir/hooks/session-reserve.sh\"" \
         --arg session_reserve_poll "bash \"$claude_dir/hooks/session-reserve-poll.sh\"" \
         --arg agent_dashboard_hook "\"$HOME/.local/bin/agent-dashboard\" hook" \
-        'walk(if . == "{{PERMISSION_GATE}}" then $permission_gate elif . == "{{GUIDANCE_GATE}}" then $guidance_gate elif . == "{{SESSION_START}}" then $session_start elif . == "{{AGENDA_REMINDER}}" then $agenda_reminder elif . == "{{STATUS_LINE}}" then $status_line elif . == "{{SESSION_RESERVE}}" then $session_reserve elif . == "{{SESSION_RESERVE_POLL}}" then $session_reserve_poll elif . == "{{AGENT_DASHBOARD_HOOK}}" then $agent_dashboard_hook else . end)' "$1"
+        'walk(if . == "{{PERMISSION_GATE}}" then $permission_gate elif . == "{{GUIDANCE_GATE}}" then $guidance_gate elif . == "{{SESSION_START}}" then $session_start elif . == "{{AGENDA_REMINDER}}" then $agenda_reminder elif . == "{{SESSION_RESERVE}}" then $session_reserve elif . == "{{SESSION_RESERVE_POLL}}" then $session_reserve_poll elif . == "{{AGENT_DASHBOARD_HOOK}}" then $agent_dashboard_hook else . end)' "$1"
 }
 
 # Enforces the tracked settings.json keys onto the Claude home's settings.json, keeping every key the
-# user set that the tracked file leaves out.
+# user set that the tracked file leaves out, except a statusLine that still runs the status-line hook
+# an earlier deploy registered and this one no longer ships.
 merge_settings() {
     local tracked="$source_dir/$SETTINGS_NAME" target="$claude_dir/$SETTINGS_NAME"
     [[ -f $tracked ]] || return 0
@@ -115,7 +117,9 @@ merge_settings() {
     [[ -f $target ]] && current="$(cat "$target")"
     resolve_hook_placeholders "$tracked" > "$resolved"
     # On stdin, since a native Windows jq cannot open a process substitution.
-    if ! printf '%s' "$current" | jq -s '.[0] * .[1]' - "$resolved" > "$merged"; then
+    if ! printf '%s' "$current" | jq -s --arg retired_hook "$RETIRED_STATUS_LINE_PATTERN" \
+        '.[0] |= (if (.statusLine.command? // "" | tostring | test($retired_hook)) then del(.statusLine) else . end) | .[0] * .[1]' \
+        - "$resolved" > "$merged"; then
         printf 'Warning: %s is not valid JSON, left untouched\n' "$target" >&2
         return 0
     fi

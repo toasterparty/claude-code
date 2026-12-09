@@ -14,11 +14,13 @@
 #
 # State lives in <claude home>/session-reserve/, times in epoch seconds:
 #   usage                          "<fetched_at> <used_pct> <resets_at>", or "<fetched_at> none" for an
-#                                  account without a 5-hour limit, from the status line or the refresh.
+#                                  account without a 5-hour limit, from the refresh.
 #                                  Within one window the highest reading stands
+#   usage-week                     the 7-day window in the same format, from the same refresh. Only
+#                                  agent-dashboard reads it, for display
 #   polled_at, poll.lock           when the refresh last ran claude, and the lock held while it runs
 #   pruned_at                      when the poll last pruned sessions/
-#   log, log.old                   "<epoch> usage <source> <usage line>" when a reading moves the
+#   log, log.old                   "<epoch> <cache file> <source> <usage line>" when a reading moves the
 #                                  percentage or the reset, "<epoch> notice <session> <agent> <pause>" when
 #                                  an agent is told, "<epoch> consent <session> <pause>" when a prompt
 #                                  lifts a pause. log becomes log.old past LOG_MAX_BYTES
@@ -58,7 +60,10 @@ ID_PATTERN='^[A-Za-z0-9_-]+$'
 EPOCH_PATTERN='^[0-9]+$'
 TASK_NOTIFICATION_PATTERN='^[[:space:]]*<task-notification>'
 HIBERNATE_COMMAND_PATTERN='^[[:space:]]*/hibernate([[:space:]]|$)'
-USAGE_REPORT_PATTERN='^Current session: ([0-9]+)% used.* resets ([A-Z][a-z]{2}) ([0-9]{1,2}), ([0-9]{1,2})(:([0-9]{2}))?(am|pm)'
+# The /usage report's lines for the 5-hour and 7-day windows, each followed by USAGE_FIGURES_PATTERN.
+SESSION_REPORT_LABEL='Current session:'
+WEEK_REPORT_LABEL='Current week (all models):'
+USAGE_FIGURES_PATTERN='^ ([0-9]+)% used.* resets ([A-Z][a-z]{2}) ([0-9]{1,2}), ([0-9]{1,2})(:([0-9]{2}))?(am|pm)'
 
 EARLY_NOTICE="Session reserve: this account has used %s%% of its 5-hour usage window, which resets in %s minutes. The last 10%% stays free for the user's own tasks, so start no new subagents or large tasks, finish the unit of work you are on, and expect a wrap-up notice at ${THRESHOLD_PCT}%%."
 RESERVE_REASON="Session reserve: this account has used %s%% of its 5-hour usage window, so the rest stays free for the user's own tasks until the window resets in %s minutes."
@@ -171,7 +176,7 @@ save_new_file() {
 }
 
 # Prints the usage cache line to store when a new reading meets the stored one. Within one window the
-# higher percentage stands, since a status line refresh in an idle session can lag behind, so no agent
+# higher percentage stands, since a reading that lags behind must not lift a pause, so no agent
 # hears one pause twice. A no-limit verdict, likelier a failed /usage run, never displaces an open
 # window. The line always takes the new fetched_at.
 calc_merged_usage() {
@@ -209,19 +214,19 @@ save_log_entry() {
     } 2>/dev/null || true
 }
 
-# Merges a reading into the usage cache and replaces the file in one rename, so a reader never sees half
-# a line. A writer racing another may still lose the higher reading, which costs one repeated notice. A
-# reading that moves the percentage or the reset goes in the log, as "usage <source> <line>", where source
-# is "status-line" or "poll".
+# Merges a reading into a usage cache file, usage unless named, and replaces the file in one rename, so a
+# reader never sees half a line. A writer racing another may still lose the higher reading, which costs
+# one repeated notice. A reading that moves the percentage or the reset goes in the log, as
+# "<file> <source> <line>", where source names the writer, as "poll".
 save_usage_cache() {
-    local state_dir="$1" line="$2" source="$3" stored merged
+    local state_dir="$1" line="$2" source="$3" file="${4:-usage}" stored merged
     mkdir -p "$state_dir"
-    stored="$(load_line "$state_dir/usage")"
+    stored="$(load_line "$state_dir/$file")"
     merged="$(calc_merged_usage "$stored" "$line")"
-    printf '%s\n' "$merged" > "$state_dir/usage.$$"
-    mv -f "$state_dir/usage.$$" "$state_dir/usage"
+    printf '%s\n' "$merged" > "$state_dir/$file.$$"
+    mv -f "$state_dir/$file.$$" "$state_dir/$file"
     if [[ ${stored#* } != "${merged#* }" ]]; then
-        save_log_entry "$state_dir" "usage $source $merged"
+        save_log_entry "$state_dir" "$file $source $merged"
     fi
 }
 
@@ -264,14 +269,15 @@ remove_stale_sessions() {
     done
 }
 
-# Prints "<used_pct> <resets_at>" from the Current session line of a /usage report, "none" when the report
-# has no such line, as for an account without a 5-hour limit, or nothing when the line does not parse.
-# The report gives a month and day in the machine's time zone, which takes the year of now.
+# Prints "<used_pct> <resets_at>" from the line of a /usage report that starts with label,
+# SESSION_REPORT_LABEL or WEEK_REPORT_LABEL, "none" when the report has no such line, as for an account
+# without that limit, or nothing when the line does not parse. The report gives a month and day in the
+# machine's time zone, which takes the year of now.
 calc_usage_from_report() {
-    local report="$1" now="$2" line="" year resets_at
+    local report="$1" now="$2" label="$3" line="" year resets_at
     while IFS= read -r line; do
         line="${line%$'\r'}"
-        if [[ $line == 'Current session:'* ]]; then
+        if [[ $line == "$label"* ]]; then
             break
         fi
         line=""
@@ -280,7 +286,7 @@ calc_usage_from_report() {
         printf none
         return
     fi
-    [[ $line =~ $USAGE_REPORT_PATTERN ]] || return 0
+    [[ ${line#"$label"} =~ $USAGE_FIGURES_PATTERN ]] || return 0
     local pct="${BASH_REMATCH[1]}" month="${BASH_REMATCH[2]}" day="${BASH_REMATCH[3]}"
     local clock="${BASH_REMATCH[4]}:${BASH_REMATCH[6]:-00}${BASH_REMATCH[7]}"
     year="$(date -d "@$now" +%Y)"
@@ -303,8 +309,9 @@ calc_poll_interval() {
     printf '%s' "$POLL_INTERVAL_S"
 }
 
-# True when the refresh should run claude. A reading at or past the threshold needs no refresh before
-# its reset, since usage only grows.
+# True when the refresh should run claude, given the usage cache line. A 5-hour reading
+# at or past the threshold needs no refresh before its reset, since usage only grows. Otherwise the
+# 5-hour reading's age decides, since a poll writes the 7-day reading beside it.
 is_poll_due() {
     local now="$1" usage="$2" polled_at="$3" fetched_at pct resets_at interval
     interval="$(calc_poll_interval "$now" "$usage")"
@@ -360,24 +367,34 @@ fetch_usage_report() {
     printf '%s' "$report"
 }
 
-# Runs claude for a /usage report and caches what it shows, when a poll is due and no other process
-# holds the poll lock. A run that times out, fails to start, or prints a Current session line this
-# cannot parse leaves the cache as it was, and the next try waits calc_poll_interval seconds.
+# is_poll_due on the files of a state directory.
+is_poll_due_in() {
+    local state_dir="$1" now="$2"
+    is_poll_due "$now" "$(load_line "$state_dir/usage")" "$(load_line "$state_dir/polled_at")"
+}
+
+# Runs claude for a /usage report and caches both windows it shows, when a poll is due and no other
+# process holds the poll lock. A run that times out or fails to start leaves the cache as it was, as does
+# a window's line this cannot parse for that window, and the next try waits calc_poll_interval seconds.
 refresh_usage() {
-    local state_dir="$1" now="$2" lock="$1/poll.lock" report usage
-    is_poll_due "$now" "$(load_line "$state_dir/usage")" "$(load_line "$state_dir/polled_at")" || return 0
+    local state_dir="$1" now="$2" lock="$1/poll.lock" report usage week
+    is_poll_due_in "$state_dir" "$now" || return 0
     mkdir -p "$state_dir"
     take_poll_lock "$lock" "$now" || return 0
     # Another process may have polled between the check above and taking the lock.
-    if ! is_poll_due "$now" "$(load_line "$state_dir/usage")" "$(load_line "$state_dir/polled_at")"; then
+    if ! is_poll_due_in "$state_dir" "$now"; then
         give_poll_lock "$lock"
         return
     fi
     printf '%s\n' "$now" > "$state_dir/polled_at"
     if report="$(fetch_usage_report)"; then
-        usage="$(calc_usage_from_report "$report" "$now")"
+        usage="$(calc_usage_from_report "$report" "$now" "$SESSION_REPORT_LABEL")"
         if [[ -n $usage ]]; then
             save_usage_cache "$state_dir" "$now $usage" poll
+        fi
+        week="$(calc_usage_from_report "$report" "$now" "$WEEK_REPORT_LABEL")"
+        if [[ -n $week ]]; then
+            save_usage_cache "$state_dir" "$now $week" poll usage-week
         fi
     fi
     give_poll_lock "$lock"
@@ -446,8 +463,8 @@ main() {
     send_context PreToolUse "$(calc_notice "$pause" "$now" "$usage")"
 }
 
-# Sourcing loads the policy without consuming stdin, which is how the tests, the status line, the poll,
-# and /hibernate use it.
+# Sourcing loads the policy without consuming stdin, which is how the tests, the poll, and
+# /hibernate use it.
 if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
     set -euo pipefail
     main

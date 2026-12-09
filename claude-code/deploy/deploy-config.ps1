@@ -15,11 +15,13 @@ $ErrorActionPreference = 'Stop'
 $LockName = '.deploy.lock'
 $StampName = '.deployed-commit'
 $SettingsName = 'settings.json'
+# Matches the command of the statusLine entry that earlier deploys registered.
+$RetiredStatusLinePattern = 'hooks[/\\]status-line\.(sh|ps1)'
 $LockWaitS = 10
 # A deploy takes well under a second, so a lock this old belongs to a deploy that was killed.
 $StaleLockMin = 2
 # Windows refuses to rename a directory while another process has a file in it open, which a hook
-# or status line of a running session does for a moment at a time.
+# of a running session does for a moment at a time.
 $MoveAttempts = 10
 $MoveRetryMs = 200
 $Utf8 = [System.Text.UTF8Encoding]::new($false)
@@ -92,7 +94,7 @@ function Merge-Json($base, $overlay) {
     }
 }
 
-# Hook and status line commands need an absolute path, which only exists once the Claude home is known,
+# Hook commands need an absolute path, which only exists once the Claude home is known,
 # so the tracked settings.json carries a placeholder instead. The agent-dashboard hook names the binary
 # where the dashboard's install-and-add line puts it (~/.local/bin), the same for every Claude home of the user.
 function Resolve-HookPlaceholders($json) {
@@ -101,7 +103,6 @@ function Resolve-HookPlaceholders($json) {
         '{{GUIDANCE_GATE}}'        = 'guidance-gate.ps1'
         '{{SESSION_START}}'        = 'session-start.ps1'
         '{{AGENDA_REMINDER}}'      = 'agenda-reminder.ps1'
-        '{{STATUS_LINE}}'          = 'status-line.ps1'
         '{{SESSION_RESERVE}}'      = 'session-reserve.ps1'
         '{{SESSION_RESERVE_POLL}}' = 'session-reserve-poll.ps1'
     }
@@ -124,7 +125,8 @@ function Write-FileAtomic($path, $text, $workDir) {
 }
 
 # Enforces the tracked settings.json keys onto the Claude home's settings.json, keeping every key the
-# user set that the tracked file leaves out.
+# user set that the tracked file leaves out, except a statusLine that still runs the status-line hook
+# an earlier deploy registered and this one no longer ships.
 function Merge-Settings($workDir) {
     $tracked = Join-Path $Source $SettingsName
     $target = Join-Path $ClaudeDir $SettingsName
@@ -138,6 +140,10 @@ function Merge-Settings($workDir) {
             return
         }
         if (-not $baseObj) { $baseObj = [PSCustomObject]@{} }
+    }
+    $statusLine = $baseObj.PSObject.Properties['statusLine']
+    if ($statusLine -and "$($statusLine.Value.command)" -cmatch $RetiredStatusLinePattern) {
+        $baseObj.PSObject.Properties.Remove('statusLine')
     }
     Merge-Json $baseObj $trackedObj
     Write-FileAtomic $target ($baseObj | ConvertTo-Json -Depth 20) $workDir

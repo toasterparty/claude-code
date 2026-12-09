@@ -41,8 +41,10 @@ Close the run as `Closing a run` in `practices/reports.md` describes. It opens t
 - `<asset>` - skipped, already triaged: <where its work lives>
 
 ## Decided without asking
-- <placement or other call> - <the alternative given up>
+- C<call id> <placement or other call> - <the alternative given up>
 ```
+
+Record each call with `agent-dashboard call add --report <this run's report>` the moment it is made, as `practices/decisions.md` defines logging.
 
 Then report in a line or two, giving the agenda in counts as `Chat reports` in `practices/agenda.md` describes, with one short line per call listed under `Decided without asking`, and nothing the user already saw this run. A step that finishes the triage itself, such as hand-checking its misses, is an evident next step to take rather than offer, as the questionnaire rule in `output-styles/concise-plus.md` describes. Then ask what to do next, offering only these, since each widens the scope past triage, and where only one applies, as the single line the questionnaire rule calls for, such as "Want me to implement the items now?":
 - **Implement now** - carry out the items this run opened, top first, in this session. Offer it only where one of them is doable now, neither blocked nor waiting on the user, and never in a session whose brief says it holds a read-only lock

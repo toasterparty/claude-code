@@ -2,7 +2,6 @@
 # must agree on every line. Blank lines and # lines are skipped. A - field stands for empty. Times are
 # epoch seconds. A usage field is a usage cache line: "<fetched_at> <used_pct> <resets_at>", or
 # "<fetched_at> none" for an account without a 5-hour limit.
-
 # pause: now, hibernate file, exempt file, usage cache, the session's pause
 pause	1000	-	-	-	-
 pause	1000	-	-	900 79 5000	-
@@ -47,7 +46,8 @@ consent	hibernate prompt	0	/hibernate off	skip
 consent	reserve	0	/hibernated	resume
 consent	reserve	0	Explain what /hibernate does	resume
 
-# poll: now, usage cache, polled_at file, whether the refresh runs claude
+# poll: now, usage cache, polled_at file, whether the refresh runs claude. The 7-day reading never
+# decides, since a poll writes it beside the 5-hour one
 poll	1000	-	-	due
 poll	1000	800 50 5000	-	skip
 poll	1000	700 50 5000	-	due
@@ -98,16 +98,24 @@ prune	100000	10000	50000	-	stale
 prune	100000	10000	-	200000	keep
 prune	100000	10000	-	50000	stale
 
-# parse: now, the Current session line of a /usage report, the cache fields it gives. The runners turn
+# parse: the window, session for the Current session line or week for the Current week (all models)
+# one, now, a line of a /usage report, the cache fields it gives for the window. The runners turn
 # {middot} into the middle dot (U+00B7) /usage prints, and run in US Pacific time.
-parse	1796079600	Current session: 27% used {middot} resets Nov 30, 6:30pm (America/Los_Angeles)	27 1796092200
-parse	1796061600	Current session: 61% used {middot} resets Nov 30, 12:30pm (America/Los_Angeles)	61 1796070600
+parse	session	1796079600	Current session: 27% used {middot} resets Nov 30, 6:30pm (America/Los_Angeles)	27 1796092200
+parse	session	1796061600	Current session: 61% used {middot} resets Nov 30, 12:30pm (America/Los_Angeles)	61 1796070600
 # A whole hour drops its minutes, and 12am is midnight
-parse	1796641200	Current session: 4% used {middot} resets Dec 7, 6am (America/Los_Angeles)	4 1796652000
-parse	1796101200	Current session: 88% used {middot} resets Dec 1, 12am (America/Los_Angeles)	88 1796112000
+parse	session	1796641200	Current session: 4% used {middot} resets Dec 7, 6am (America/Los_Angeles)	4 1796652000
+parse	session	1796101200	Current session: 88% used {middot} resets Dec 1, 12am (America/Los_Angeles)	88 1796112000
 # A reset in January seen on 31 December falls in the next year
-parse	1798786800	Current session: 50% used {middot} resets Jan 1, 2am (America/Los_Angeles)	50 1798797600
+parse	session	1798786800	Current session: 50% used {middot} resets Jan 1, 2am (America/Los_Angeles)	50 1798797600
 # A report without a Current session line means the account has no 5-hour limit
-parse	1796079600	Current week (all models): 4% used {middot} resets Dec 7, 6am (America/Los_Angeles)	none
+parse	session	1796079600	Current week (all models): 4% used {middot} resets Dec 7, 6am (America/Los_Angeles)	none
 # A Current session line in an unknown shape parses to nothing
-parse	1796079600	Current session: unavailable	-
+parse	session	1796079600	Current session: unavailable	-
+# The week line reads the same way, its reset up to 7 days ahead
+parse	week	1796079600	Current week (all models): 4% used {middot} resets Dec 7, 6am (America/Los_Angeles)	4 1796652000
+parse	week	1798477200	Current week (all models): 63% used {middot} resets Jan 3, 2pm (America/Los_Angeles)	63 1799013600
+# Only the all-models week counts: a per-model week line or a session line is no week reading
+parse	week	1796079600	Current week (Sonnet only): 9% used {middot} resets Dec 7, 6am (America/Los_Angeles)	none
+parse	week	1796079600	Current session: 27% used {middot} resets Nov 30, 6:30pm (America/Los_Angeles)	none
+parse	week	1796079600	Current week (all models): unavailable	-

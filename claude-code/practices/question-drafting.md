@@ -16,7 +16,7 @@ Spawn a new drafter with the `Agent` tool and `model: sonnet`, in the foreground
 - Any history: an earlier answer, quoted, and why the question is back
 
 And once for the batch:
-- The layout: the questionnaire rule in `output-styles/concise-plus.md`, one `### 1 - <question>?` heading per file with lettered options, written for a reader who has not seen the code, plus any rules the calling skill sets for its questions
+- The layout: one TOML question file per decision, in the form `agent-dashboard decision add --help` shows, with its content under the questionnaire rule in `output-styles/concise-plus.md`, written for a reader who has not seen the code, plus any rules the calling skill sets for its questions
 - The boundary: the drafter words the questions and decides nothing. It adds no option, premise, fact, or recommendation the brief lacks, and drops none it has. Where a question needs something the brief lacks, it writes a line `GAP: <what is missing>` in that file instead, because a guess in the question reaches the user as a checked fact
 - The result: the paths written and the gaps, never the question text, because the session reads the files anyway and would pay for the text twice
 
@@ -24,6 +24,6 @@ And once for the batch:
 Read every draft before raising it, since the user takes its words as the session's own. Check each against what the session decided:
 - Every option, premise, and recommendation matches, and nothing appears that the brief lacked
 - Every `GAP:` line is resolved
-- The layout follows the questionnaire rule, of which the server enforces only the heading and the lettered options
+- The content follows the questionnaire rule, and each question's `picks` and `recommended` match what the session decided, since the server checks only the file's form
 
 Fix a draft with `Edit`, then raise it with `--question <file>`. Where most drafts need more than a fix to their wording, write the rest yourself, because a second handoff pays the fixed cost again.

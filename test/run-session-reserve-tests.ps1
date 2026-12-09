@@ -56,8 +56,9 @@ foreach ($caseLine in Get-Content (Join-Path $PSScriptRoot 'session-reserve-case
                 "prune at $($fields[1]) of a directory changed at $($fields[2]) with hibernate=$($fields[3]) exempt=$($fields[4])"
         }
         'parse' {
-            Test-Case (ConvertFrom-Dash $fields[3]) (Get-UsageFromReport $fields[2].Replace('{middot}', $MiddleDot) $fields[1] $Pacific) `
-                "parse at $($fields[1]) of '$($fields[2])'"
+            $label = @{ session = $SessionReportLabel; week = $WeekReportLabel }[$fields[1]]
+            Test-Case (ConvertFrom-Dash $fields[4]) (Get-UsageFromReport $fields[3].Replace('{middot}', $MiddleDot) $fields[2] $label $Pacific) `
+                "parse of the $($fields[1]) window at $($fields[2]) from '$($fields[3])'"
         }
         default {
             Test-Case 'a known case kind' $fields[0] 'case kind'
@@ -83,6 +84,7 @@ try {
         "Current session: 27% used $MiddleDot resets Nov 30, 6:30pm (America/Los_Angeles)`n" +
         "Current week (all models): 4% used $MiddleDot resets Dec 7, 6am (America/Los_Angeles)"
     $localResetsAt = [System.DateTimeOffset]::new([datetime]::new(2026, 11, 30, 18, 30, 0, [System.DateTimeKind]::Local)).ToUnixTimeSeconds()
+    $localWeekResetsAt = [System.DateTimeOffset]::new([datetime]::new(2026, 12, 7, 6, 0, 0, [System.DateTimeKind]::Local)).ToUnixTimeSeconds()
     $pollCount = 0
     function Get-UsageReport {
         $script:pollCount++
@@ -95,6 +97,7 @@ try {
     Update-UsageCache $state 1796079610
     Test-Case 1 $pollCount 'a stale cache polls once, and the poll holds off the next'
     Test-Case "1796079600 27 $localResetsAt" (Get-FileLine (Join-Path $state 'usage')) 'a poll caches the Current session line'
+    Test-Case "1796079600 4 $localWeekResetsAt" (Get-FileLine (Join-Path $state 'usage-week')) 'a poll caches the Current week line beside it'
     Test-Case 1796079600 (Get-FileLine (Join-Path $state 'polled_at')) 'a poll records when it ran'
     Test-Case $false (Test-Path (Join-Path $state 'poll.lock')) 'a poll gives its lock back'
     # Counts the lines of a state directory's log that match a pattern.
@@ -104,6 +107,7 @@ try {
         return @(Get-Content -LiteralPath $log | Where-Object { $_ -cmatch $pattern }).Count
     }
     Test-Case 1 (Get-LogCount $state ' usage poll 1796079600 27 \d+$') 'a poll that moves the percentage logs its reading'
+    Test-Case 1 (Get-LogCount $state ' usage-week poll 1796079600 4 \d+$') 'a poll logs its week reading apart'
 
     $state = Join-Path $fixtureDir 'locked'
     Write-StateLine (Join-Path $state 'poll.lock') 1796079590
@@ -118,6 +122,7 @@ try {
     Update-UsageCache $state 1796079600
     Test-Case 3 $pollCount 'a missing cache polls'
     Test-Case '1796079600 none' (Get-FileLine (Join-Path $state 'usage')) 'a report without a Current session line caches no limit'
+    Test-Case '1796079600 none' (Get-FileLine (Join-Path $state 'usage-week')) 'a report without a Current week line caches no weekly limit'
     Update-UsageCache $state 1796083100
     Test-Case 3 $pollCount 'no limit is not polled again within the hour'
 
@@ -295,7 +300,8 @@ try {
         [System.IO.File]::WriteAllText($fakeClaude, (
             "@echo off`r`n" +
             "echo args=%* session=%CLAUDE_CODE_SESSION_ID% config=%CLAUDE_CONFIG_DIR%>>`"$claudeLog`"`r`n" +
-            "echo Current session: 27%% used - resets Nov 30, 6:30pm (America/Los_Angeles)`r`n"))
+            "echo Current session: 27%% used - resets Nov 30, 6:30pm (America/Los_Angeles)`r`n" +
+            "echo Current week (all models): 4%% used - resets Dec 7, 6am (America/Los_Angeles)`r`n"))
         $expectedClaudeArgs = 'args=--model haiku --settings "{\"disableAllHooks\":true}" --no-session-persistence -p /usage session= config=C:\fixture\home'
     }
     else {
@@ -303,7 +309,8 @@ try {
         [System.IO.File]::WriteAllText($fakeClaude, (
             "#!/bin/sh`n" +
             "printf 'args=%s session=%s config=%s\n' `"`$*`" `"`${CLAUDE_CODE_SESSION_ID:-}`" `"`${CLAUDE_CONFIG_DIR:-}`" >> `"$claudeLog`"`n" +
-            "echo 'Current session: 27% used - resets Nov 30, 6:30pm (America/Los_Angeles)'`n"))
+            "echo 'Current session: 27% used - resets Nov 30, 6:30pm (America/Los_Angeles)'`n" +
+            "echo 'Current week (all models): 4% used - resets Dec 7, 6am (America/Los_Angeles)'`n"))
         [System.IO.File]::SetUnixFileMode($fakeClaude, [System.IO.UnixFileMode]'UserRead, UserWrite, UserExecute')
         $expectedClaudeArgs = 'args=--model haiku --settings {"disableAllHooks":true} --no-session-persistence -p /usage session= config=C:\fixture\home'
     }
@@ -322,6 +329,7 @@ try {
     Test-Case $expectedClaudeArgs `
         ((Get-Content -LiteralPath $claudeLog) -join "`n") 'refresh: a stale cache runs claude once, with no hooks or saved transcript, keeping only CLAUDE_CONFIG_DIR'
     Test-Case 27 (Split-UsageLine (Get-FileLine (Join-Path $state 'usage'))).Pct 'refresh: the report lands in the cache'
+    Test-Case 4 (Split-UsageLine (Get-FileLine (Join-Path $state 'usage-week'))).Pct 'refresh: the week lands in its own cache'
     Test-Case 1 (Get-LogCount $state ' usage poll \d+ 27 \d+$') 'refresh: the reading is logged with its source'
     Test-Case $false (Test-Path (Join-Path $sessions 'stale')) 'refresh: prunes a stale session directory'
     Test-Case $true (Test-Path (Join-Path $sessions 's1')) 'refresh: keeps a live session directory'

@@ -69,6 +69,17 @@ try {
     $settings = Get-Content -Raw (Join-Path $home_ 'settings.json') | ConvertFrom-Json
     Test-Case 'new kept' "$($settings.tracked) $($settings.mine)" 'tracked settings win and user settings are kept'
 
+    # The statusLine an earlier deploy registered for the retired status-line hook goes, and one the user wrote stays.
+    $home_ = Join-Path $fixtureDir 'retired-status-line'
+    Write-Fixture (Join-Path $home_ 'settings.json') '{"statusLine":{"type":"command","command":"powershell -File \"C:\\Users\\u\\.claude\\hooks\\status-line.ps1\""},"mine":"kept"}'
+    Test-Case 'ok' (Invoke-Deploy $payload $home_) 'a home with the retired status line deploys'
+    $settings = Get-Content -Raw (Join-Path $home_ 'settings.json') | ConvertFrom-Json
+    Test-Case 'False kept' "$($null -ne $settings.PSObject.Properties['statusLine']) $($settings.mine)" 'the retired status line is dropped and other settings are kept'
+    $home_ = Join-Path $fixtureDir 'own-status-line'
+    Write-Fixture (Join-Path $home_ 'settings.json') '{"statusLine":{"type":"command","command":"my-line.ps1"}}'
+    Test-Case 'ok' (Invoke-Deploy $payload $home_) 'a home with its own status line deploys'
+    Test-Case 'my-line.ps1' (Get-Content -Raw (Join-Path $home_ 'settings.json') | ConvertFrom-Json).statusLine.command 'a status line the user wrote is kept'
+
     # A settings.json the deploy cannot parse is left as it was.
     $home_ = Join-Path $fixtureDir 'bad-settings'
     Write-Fixture (Join-Path $home_ 'settings.json') 'not json'

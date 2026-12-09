@@ -34,6 +34,14 @@ poll_decision() {
     if is_poll_due "$1" "$2" "$3"; then echo due; else echo skip; fi
 }
 
+report_label() {
+    case $1 in
+        session) printf '%s' "$SESSION_REPORT_LABEL" ;;
+        week) printf '%s' "$WEEK_REPORT_LABEL" ;;
+        *) printf 'unknown window %s' "$1" ;;
+    esac
+}
+
 stale_decision() {
     if is_session_stale "$1" "$2" "$3" "$4"; then echo stale; else echo keep; fi
 }
@@ -65,8 +73,8 @@ while IFS=$'\t' read -r -a fields; do
                 "prune at ${fields[1]} of a directory changed at ${fields[2]} with hibernate=${fields[3]} exempt=${fields[4]}"
             ;;
         parse)
-            check "$(dash_to_empty "${fields[3]}")" "$(calc_usage_from_report "${fields[2]//\{middot\}/$MIDDLE_DOT}" "${fields[1]}")" \
-                "parse at ${fields[1]} of '${fields[2]}'"
+            check "$(dash_to_empty "${fields[4]}")" "$(calc_usage_from_report "${fields[3]//\{middot\}/$MIDDLE_DOT}" "${fields[2]}" "$(report_label "${fields[1]}")")" \
+                "parse of the ${fields[1]} window at ${fields[2]} from '${fields[3]}'"
             ;;
         *)
             check 'a known case kind' "${fields[0]}" 'case kind'
@@ -99,12 +107,14 @@ refresh_usage "$state" 1796079600
 refresh_usage "$state" 1796079610
 check 1 "$(poll_count)" 'a stale cache polls once, and the poll holds off the next'
 check '1796079600 27 1796092200' "$(load_line "$state/usage")" 'a poll caches the Current session line'
+check '1796079600 4 1796652000' "$(load_line "$state/usage-week")" 'a poll caches the Current week line beside it'
 check 1796079600 "$(load_line "$state/polled_at")" 'a poll records when it ran'
 check 0 "$([[ -e $state/poll.lock ]] && echo 1 || echo 0)" 'a poll gives its lock back'
 log_count() {
     if [[ -f $1/log ]]; then grep -c -- "$2" "$1/log" || true; else echo 0; fi
 }
 check 1 "$(log_count "$state" ' usage poll 1796079600 27 1796092200$')" 'a poll that moves the percentage logs its reading'
+check 1 "$(log_count "$state" ' usage-week poll 1796079600 4 1796652000$')" 'a poll logs its week reading apart'
 
 state="$FIXTURE_DIR/locked"
 mkdir -p "$state"
@@ -120,6 +130,7 @@ state="$FIXTURE_DIR/no-limit"
 refresh_usage "$state" 1796079600
 check 3 "$(poll_count)" 'a missing cache polls'
 check '1796079600 none' "$(load_line "$state/usage")" 'a report without a Current session line caches no limit'
+check '1796079600 none' "$(load_line "$state/usage-week")" 'a report without a Current week line caches no weekly limit'
 refresh_usage "$state" 1796083100
 check 3 "$(poll_count)" 'no limit is not polled again within the hour'
 
@@ -320,6 +331,7 @@ cat > "$FIXTURE_DIR/bin/claude" <<EOF
 #!/usr/bin/env bash
 printf 'args=%s session=%s config=%s\n' "\$*" "\${CLAUDE_CODE_SESSION_ID:-}" "\${CLAUDE_CONFIG_DIR:-}" >> "$FIXTURE_DIR/claude.log"
 printf 'Current session: 27%% used \xc2\xb7 resets Nov 30, 6:30pm (America/Los_Angeles)\n'
+printf 'Current week (all models): 4%% used \xc2\xb7 resets Dec 7, 6am (America/Los_Angeles)\n'
 EOF
 chmod +x "$FIXTURE_DIR/bin/claude"
 refresh() {
@@ -337,6 +349,8 @@ check 'args=--model haiku --settings {"disableAllHooks":true} --no-session-persi
     "$(cat "$FIXTURE_DIR/claude.log")" 'refresh: a stale cache runs claude once, with no hooks or saved transcript, keeping only CLAUDE_CONFIG_DIR'
 read -r _ cached_pct _ < "$state/usage"
 check 27 "$cached_pct" 'refresh: the report lands in the cache'
+read -r _ cached_pct _ < "$state/usage-week"
+check 4 "$cached_pct" 'refresh: the week lands in its own cache'
 check 1 "$(log_count "$state" ' usage poll [0-9]* 27 [0-9]*$')" 'refresh: the reading is logged with its source'
 check 0 "$([[ -e $state/sessions/stale ]] && echo 1 || echo 0)" 'refresh: prunes a stale session directory'
 check 1 "$([[ -e $state/sessions/s1 ]] && echo 1 || echo 0)" 'refresh: keeps a live session directory'

@@ -112,7 +112,7 @@ Raise rather than make, however good:
 - A risky restructure of load-bearing code
 - Work too large for this pass
 
-Except an agent-owned decision: one the project's governance doc or instructions give to the agent, as `practices/decisions.md` defines it, such as a tuning constant or a layout choice. Make that call yourself in every mode, because raising it hands the user a decision they delegated. Implement it unless it is a risky restructure or too large, and list it under the report's `Decided by the agent`, unless its domain's authority is `Autonomous`.
+Except an agent-owned decision: one the project's governance doc or instructions give to the agent, as `practices/decisions.md` defines it, such as a tuning constant or a layout choice. Make that call yourself in every mode, because raising it hands the user a decision they delegated. Implement it unless it is a risky restructure or too large, record it the moment you make it with `agent-dashboard call add --report <this pass's report>`, as `Calls` in `practices/agenda.md` describes, and list it by the call ID under the report's `Decided by the agent`, unless its domain's authority is `Autonomous`.
 
 ## 6. Review
 
@@ -128,7 +128,7 @@ Implement what the user chose. A new item the user defers goes into the report's
 
 In autonomous mode, skip the walkthrough: still close earlier items as resolved where the check above finds them addressed, leave every other earlier item where it is, and carry every new raised item, with its options and any recommendation, into the report's `Needs your review`. A raised item whose only ground is taste, under the taste bullet of `Raise for review`, goes under `Taste proposals` instead, because nobody is there to weigh it and one item per proposal builds a queue the user never clears.
 
-Where an orchestrator dispatched this pass, as its plan says, it stands in for the user: instead of the walkthrough, end your turn by returning every raised item, taste proposals included, labeled `R1`, `R2`, and so on, with the question, options, and any recommendation Step 6 would put to the user. Leave Steps 7 and 8 until it answers, so the report is written once and IDs go only to the items still open after its answers: an ID taken for an item it then decides never reaches the agenda. Implement the orchestrator's answers when it resumes you, as you would the user's. An item it decides goes under `Changed in review`, opening with its label and `(orchestrator)`, and one it leaves open goes under `Needs your review`. Return your agent-owned decisions with the raised items, each with the alternative given up, for the orchestrator's one review item of agent-owned calls: the report still lists them under `Decided by the agent`, without an ID, and Step 8 opens no review item for them. Where the harness cannot resume you, fall back to autonomous mode.
+Where an orchestrator dispatched this pass, as its plan says, it stands in for the user: instead of the walkthrough, end your turn by returning every raised item, taste proposals included, labeled `R1`, `R2`, and so on, with the question, options, and any recommendation Step 6 would put to the user. Leave Steps 7 and 8 until it answers, so the report is written once and IDs go only to the items still open after its answers: an ID taken for an item it then decides never reaches the agenda. Implement the orchestrator's answers when it resumes you, as you would the user's. An item it decides goes under `Changed in review`, opening with its label and `(orchestrator)`, and one it leaves open goes under `Needs your review`. Return the call IDs of your agent-owned decisions with the raised items, so the orchestrator's report can name them. Where the harness cannot resume you, fall back to autonomous mode.
 
 ## 7. Validate
 
@@ -140,7 +140,7 @@ Then audit every prose file this session wrote against the writing standards.
 
 ## 8. Report
 
-Close the run as `Closing a run` in `practices/reports.md` describes. The items it opens are one for each item in `Needs your review`, raised as a decision where it offers the user a choice, its question built from the item's explanation and options as Step 6 would ask it, or added as `practices/governance.md` routes a `None` domain, plus one review work item, as `practices/agenda.md` describes, for each of `Decided by the agent` and `Taste proposals` that is not empty, except a `Decided by the agent` an orchestrator collects, as Step 6 says. The items it closes are every earlier item this pass closed, as resolved when implemented or found addressed and as dropped on `drop`, and any item asking for this scope to be refined. Where the scope is a list of paths, the report's `result` is the `scope-hash.sh` output for them, taken now that the last edit to the scope has landed.
+Close the run as `Closing a run` in `practices/reports.md` describes. The items it opens are one for each item in `Needs your review`, raised as a decision where it offers the user a choice, its question built from the item's explanation and options as Step 6 would ask it, or added as `practices/governance.md` routes a `None` domain, plus one review work item, as `practices/agenda.md` describes, for `Taste proposals` where it is not empty. `Decided by the agent` opens none, since `call add` recorded each of its calls for review. The items it closes are every earlier item this pass closed, as resolved when implemented or found addressed and as dropped on `drop`, and any item asking for this scope to be refined. Where the scope is a list of paths, the report's `result` is the `scope-hash.sh` output for them, taken now that the last edit to the scope has landed.
 
 The body after the front matter is a terse log of fragments, one line per item, no restating the diff. Keep the headings verbatim and in this order, omitting a section only when it is empty. Give options only where two or more real ones exist, and a `Recommendation` line only where Step 6 would mark one `(Recommended)`.
 
@@ -160,7 +160,7 @@ The body after the front matter is a terse log of fragments, one line per item, 
 - <one line per item approved in Step 6, a bug fix as: defect, trigger, fix>
 
 ## Decided by the agent
-- #<review item id> <one line per agent-owned decision: what was chosen, and the alternative given up>
+- C<call id> <one line per agent-owned decision: what was chosen, and the alternative given up>
 
 ## Needs your review
 1. **#<id> <Title>** (`path:line`) - <proposed change>.

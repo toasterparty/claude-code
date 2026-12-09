@@ -20,7 +20,7 @@ Land the agenda work the user picks, unattended, leaving the diff, the agenda, a
 - Size the run by model, effort, risk, and context used, and stop at an item boundary, never with two half done. An ID or menu pick ends once done. Slice an oversized item so the tree still works, and narrow it.
 
 ## Report contract
-Start the report once the pick is known, under `practices/reports.md` with `--skill next`, `--subject <a slug of the goal's title>` where a goal was given, and `mode: autonomous`, and close as its `Closing a run` describes. `Decided without asking` holds what `practices/decisions.md` defines under that name. The body, empty sections left out and agent-owned decisions marked `(agent-owned)`:
+Start the report once the pick is known, under `practices/reports.md` with `--skill next`, `--subject <a slug of the goal's title>` where a goal was given, and `mode: autonomous`, and close as its `Closing a run` describes. `Decided without asking` holds what `practices/decisions.md` defines under that name, each recorded with `agent-dashboard call add --report <this run's report>` the moment it is made. The body, empty sections left out and agent-owned decisions marked `(agent-owned)`:
 
 ```
 # Next <goal, items, or agenda>
@@ -29,12 +29,12 @@ Start the report once the pick is known, under `practices/reports.md` with `--sk
 - #<id> <what landed, and the validation that passed>
 
 ## Decided without asking
-1. **#<id> <decision>** - <what was chosen, why, and the alternative given up>
+1. **C<call id> <decision>** (#<id of the item it shaped>) - <what was chosen, why, and the alternative given up>
 
 ## Untested
 - #<id> <what no check exercised, and what would exercise it>
 ```
 
-Open one review item for the agent-owned decisions, a decision per group of other decisions confirmed or vetoed together, raised with its whole question, an item per group of untested work, a user task where only the user can exercise it, and any refine item `practices/agenda.md` calls for. Where the run left a goal's done criteria met and nothing else in it open, ask the user to close it with `goal confirm`, as `Goals` in `practices/agenda.md` describes.
+Open no item for the calls, which `call add` already put up for review. Open an item per group of untested work, a user task where only the user can exercise it, and any refine item `practices/agenda.md` calls for. Where the run left a goal's done criteria met and nothing else in it open, ask the user to close it with `goal confirm`, as `Goals` in `practices/agenda.md` describes.
 
 In chat, close in a couple of lines: what was done, any deviation, and the agenda in counts under `Chat reports` in `practices/agenda.md`.

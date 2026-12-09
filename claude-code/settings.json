@@ -166,10 +166,6 @@
       }
     ]
   },
-  "statusLine": {
-    "type": "command",
-    "command": "{{STATUS_LINE}}"
-  },
   "attribution": { "commit": "", "pr": "" },
   "disableArtifact": true,
   "workflowKeywordTriggerEnabled": false,
