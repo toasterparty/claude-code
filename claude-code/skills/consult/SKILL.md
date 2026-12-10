@@ -8,7 +8,7 @@ argument-hint: "[G<n> \"<goal title>\"] [subject|agenda]"
 
 Sessions narrow: agents silently rule out alternatives. The aim is enough bird's-eye guidance that the user is satisfied with the outcome without nitpicking its implementation.
 
-Every consult writes a report, under `practices/reports.md`: start it once the subject is resolved, with `--skill consult` and a `--subject` slug for the subject. The report serves later sessions, not the user: never mention it in chat or in a question.
+Every consult writes a report, under `practices/reports.md`: start it once the subject is resolved, with `--skill consult` and a `--subject` slug for the subject. The report serves later sessions, not the user: never mention it in chat or in a question. Before step 1, check for the dashboard, as `Record verbs` in `practices/agenda.md` describes, and where there is none, read `Without the dashboard` at the end of this skill too.
 
 A consult changes nothing in the project outside `.agent/`: it records through `agent-dashboard` and writes only the report and docs under `.agent/`. The dashboard runs it as a read-only session that other read-only sessions share the directory with, so whatever it settles reaches tracked docs and code through the items it adds, never through its own edits.
 
@@ -85,3 +85,10 @@ Apply each round's answers before the next round, each change with `--report <na
 
 ## Called by another skill
 Another skill may hand you decisions to put to the user, because its own questions would carry too little context. The caller owns the work the decisions steer, so it implements them, records them, and tracks them on the agenda. Run steps 1 to 3 and the conflict check of step 4 as usual, offering any extra options the caller asks for. Then skip the rest of step 4: complete and submit the report with no item linked to it, and return to the caller each decision with the item ID it settles, and each question left unanswered.
+
+## Without the dashboard
+In a project with no dashboard, the consult records as `Without the dashboard` in `practices/agenda.md` describes, and the steps above change where they lean on the agenda:
+- **Subject** - a goal and the subject `agenda` exist only on the dashboard: say so in one line and ask for another subject, leaving the agenda out of the candidates
+- **Research** - no earlier consult report exists to read
+- **Close** - a question left open goes whole under `Open`, and the capture and implementation items go under `Open work`. The report file is the user's only record of the consult, so the closing lines name its path, the one place the consult mentions its report
+- **Called by another skill** - return the report file's path with the decisions, so the caller's report can name it

@@ -3,7 +3,9 @@
 # in <repo>/.agent/AGENTS.md, which Claude Code itself loads only once a file under .agent/ is read,
 # then the doc index in <repo>/.agent/doc/index.md, which sessions skipped when told to read it, then
 # the governance docs in <repo>/doc/maintainer/governance.md and <repo>/.agent/governance.md, which
-# practices/governance.md makes mandatory reading, and update the deployed config when it lags main.
+# practices/governance.md makes mandatory reading, then the effective levels `agent-dashboard
+# governance` prints where the dashboard answers, then the project settings `agent-dashboard settings`
+# prints where any is set, and update the deployed config when it lags main.
 # The deploy stamps its commit beside hooks/. The root AGENTS.md loads natively through pluginConfigs
 # in settings.json, so printing it here would load it twice.
 #
@@ -18,6 +20,8 @@ FETCH_TIMEOUT_S=3
 SHORT_SHA_LEN=7
 GOVERNANCE_LABEL='governance doc: agent authority in each domain, as practices/governance.md describes'
 PERSONAL_GOVERNANCE_LABEL="personal governance doc: each row replaces the governance doc's row for the same domain"
+EFFECTIVE_GOVERNANCE_LABEL="effective governance levels: the level each domain holds in this project with the account's defaults, which binds where the docs differ"
+PROJECT_SETTINGS_LABEL='project settings: the validation to run before reporting done, the references to know, and the build and host limits to keep'
 DOC_INDEX_LABEL='doc index: read each doc when its line says a task needs it'
 
 # A resumed session already holds the context it loaded at its start.
@@ -60,6 +64,17 @@ fetch_repo_context() {
     printf '%s' "$joined"
 }
 
+# Prints what `agent-dashboard <subcommand>` prints in the repo root as a context section, or nothing
+# where the command is missing or fails (the dashboard unreachable, the project not added) or prints
+# nothing, which leaves the docs alone.
+fetch_command_section() {
+    local root="$1" subcommand="$2" label="$3" output
+    command -v agent-dashboard >/dev/null 2>&1 || return 0
+    output="$(cd -- "$root" && agent-dashboard "$subcommand" 2>/dev/null)" || return 0
+    [[ -n $output ]] || return 0
+    printf 'Output of agent-dashboard %s (%s):\n\n%s' "$subcommand" "$label" "$output"
+}
+
 # An install that predates the stamp, or main unreachable, leaves a commit empty and the config alone.
 is_behind() {
     local deployed="$1" latest="$2"
@@ -95,7 +110,7 @@ try_update_config() {
 main() {
     command -v jq >/dev/null 2>&1 || { echo "Error: 'jq' not found" >&2; exit 1; }
 
-    local request source cwd context='' message='' deployed='' latest='' title=''
+    local request source cwd root section context='' message='' deployed='' latest='' title=''
     request="$(cat)"
     source="$(printf '%s' "$request" | jq -r '.source // ""')"
     cwd="$(printf '%s' "$request" | jq -r '.cwd // ""')"
@@ -105,7 +120,12 @@ main() {
     fi
 
     if [[ $source =~ $CONTEXT_SOURCES && -n $cwd ]]; then
-        context="$(fetch_repo_context "$(resolve_repo_root "$cwd")")"
+        root="$(resolve_repo_root "$cwd")"
+        context="$(fetch_repo_context "$root")"
+        section="$(fetch_command_section "$root" governance "$EFFECTIVE_GOVERNANCE_LABEL")"
+        [[ -z $section ]] || context+="${context:+$'\n\n'}$section"
+        section="$(fetch_command_section "$root" settings "$PROJECT_SETTINGS_LABEL")"
+        [[ -z $section ]] || context+="${context:+$'\n\n'}$section"
     fi
 
     if [[ $source =~ $DRIFT_SOURCES && -f $DEPLOYED_COMMIT_FILE ]]; then

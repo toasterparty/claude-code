@@ -1,7 +1,7 @@
 # Reports
 A report is the record a skill run leaves on the agent-dashboard server, for two readers: the user reviewing a run they did not watch, and a later session searching for what an earlier run covered or decided. A deliverable the user asks for by hand, such as a PR draft, an image, or a one-off write-up, is not a report and goes to `outbox/`.
 
-A run writes its report as a local draft and submits it through `agent-dashboard`, under the exit codes and the rule on adding a project in `The command` in `practices/agenda.md`.
+A run writes its report as a local draft and submits it through `agent-dashboard`, under the exit codes and the rule on adding a project in `The command` in `practices/agenda.md`. A run of `/orchestrate`, `/refine`, or `/consult` in a project with no dashboard writes a file under `.agent/outbox/` instead, as `Without the dashboard` in `practices/agenda.md` describes. Of this file it needs `Front matter`, `Body`, and `Closing a run`, taking each step of the last as the record verb it performs.
 
 ## Creating
 Start the report before the run's first edit, so its commit names the tree the run inherited:
@@ -44,9 +44,17 @@ A field that does not apply is left out. The server writes `opened`, the IDs of 
 ## Body
 The title is `# <Skill> <subject, scope, or branch>`. The skill gives the sections. An open item opens with the ID the command printed for it, as in `1. **#14 Drop the legacy parser**`, and carries no status marker: the agenda is the only tracker of what is still open, so a report never records an item's later fate.
 
+The body holds only what no record does, such as a deviation, why the run stopped, a consult's decisions and facts, or a refine's findings. The server renders four sections after it from the records linked to the report, on the report's page and in `report show`, so a body never writes them:
+- `Done` - each item the run closed with `--report`, with its evidence
+- `Decided without asking` - each call recorded with `call add --report`
+- `Blocked` - each decision the run raised with `--report`, with the items it holds
+- `Untested` - each item the run added with `--untested --report`, which marks it as work the run left untested
+
+Without the dashboard, the report file in `.agent/outbox/` has no records behind it, so it writes these sections itself, as the skill's report contract lists them.
+
 ## Closing a run
 Close a run in this order, because the report names the items the run opened. The skill names which items it opens and closes, and which sections its body has.
-1. Add the items the run leaves open, one per point, grouping points that would be resolved together, each with `--report <name>` and added as `practices/agenda.md` directs.
+1. Add the items the run leaves open, one per point, grouping points that would be resolved together, each with `--report <name>` and added as `practices/agenda.md` directs. An item for work the run left untested also takes `--untested`.
 2. Close the items the run settled with `item resolve` or `item drop`, each with `--report <name>`, as `Updating` in `practices/agenda.md` describes.
 3. Complete the draft in one `Write`, after the run's last edit: each open item in the body opens with its ID.
 4. Submit it with `agent-dashboard report submit <name>`. It prints `submitted <name>.md: opened [14, 15] closed [9]`. A refused submit, such as one whose `opened` names no item of the project, changes nothing and keeps the draft: fix the draft and submit again.
@@ -56,4 +64,4 @@ A subagent closes its own run the same way and names the submitted report in its
 ## Earlier reports
 A submitted report never changes. The server counts it archived once every item it opened is closed, and open until then, so no report moves anywhere. Read earlier ones with:
 - `agent-dashboard report list [--skill <skill>] [--grep <text>] [--open]` - submitted reports, newest first, one line each, as `20261206a-next-hud.md G3 opened [14, 15] closed [9] open` (or `archived`). `--grep` keeps reports whose stored text holds the text, case-insensitively, and `--open` keeps reports with an item still open
-- `agent-dashboard report show <name>` - one report's stored text
+- `agent-dashboard report show <name>` - one report's stored text, followed by the sections `Body` says the server renders, each where the stored body has none of that name

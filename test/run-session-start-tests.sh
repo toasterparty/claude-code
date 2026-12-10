@@ -117,6 +117,36 @@ context="$(printf '{"source":"clear","cwd":"%s"}' "$accented_repo/sub" | bash "$
     jq -r '.hookSpecificOutput.additionalContext' | tr -d '\r')"
 check 1 "$([[ $context == *$'\n\n'"memory caf"$'\xc3\xa9' ]] && echo 1 || echo 0)" 'a subdirectory of a non-ASCII repo loads the root project memory end to end'
 
+# The effective governance table follows the docs where `agent-dashboard governance` prints one,
+# run from the repo root, and nothing else changes where the command is missing or fails.
+stub_bin="$FIXTURE_DIR/stub-bin"
+mkdir -p "$stub_bin" "$FIXTURE_DIR/empty-bin"
+printf '#!/usr/bin/env bash\n[[ $1 == governance ]] || exit 2\nprintf "| Domain | Level | Set by |\\n| %%s |\\n" "$(basename "$PWD")"\n' \
+    > "$stub_bin/agent-dashboard"
+chmod +x "$stub_bin/agent-dashboard"
+check "Output of agent-dashboard governance ($EFFECTIVE_GOVERNANCE_LABEL):"$'\n\n'"| Domain | Level | Set by |"$'\n'"| plain |" \
+    "$(PATH="$stub_bin:$PATH" fetch_command_section "$plain" governance "$EFFECTIVE_GOVERNANCE_LABEL")" 'the governance table is labeled and read from the repo root'
+check '' "$(PATH="$FIXTURE_DIR/empty-bin" fetch_command_section "$plain" governance "$EFFECTIVE_GOVERNANCE_LABEL")" 'no agent-dashboard command adds no table'
+printf '#!/usr/bin/env bash\necho "error: unreachable" >&2\nexit 1\n' > "$stub_bin/agent-dashboard"
+check '' "$(PATH="$stub_bin:$PATH" fetch_command_section "$plain" governance "$EFFECTIVE_GOVERNANCE_LABEL")" 'a failing agent-dashboard command adds no table'
+
+# The project settings follow the governance table end to end where `agent-dashboard settings`
+# prints any, and add nothing where it prints nothing, as for a project with neither copy.
+settings_repo="$FIXTURE_DIR/settings-repo"
+git init -q "$settings_repo"
+printf '#!/usr/bin/env bash\ncase $1 in\n  governance) echo "| Domain |" ;;\n  settings) [[ -f .agent/settings.md ]] && printf "## Validation (personal)\\n- fac test\\n" ;;\nesac\nexit 0\n' \
+    > "$stub_bin/agent-dashboard"
+context="$(printf '{"source":"startup","cwd":"%s"}' "$settings_repo" |
+    PATH="$stub_bin:$PATH" bash "$TOP_DIR/claude-code/hooks/session-start.sh" | jq -r '.hookSpecificOutput.additionalContext')"
+check "Output of agent-dashboard governance ($EFFECTIVE_GOVERNANCE_LABEL):"$'\n\n'"| Domain |" \
+    "$context" 'a project with no settings adds none to the context'
+mkdir -p "$settings_repo/.agent"
+: > "$settings_repo/.agent/settings.md"
+context="$(printf '{"source":"startup","cwd":"%s"}' "$settings_repo" |
+    PATH="$stub_bin:$PATH" bash "$TOP_DIR/claude-code/hooks/session-start.sh" | jq -r '.hookSpecificOutput.additionalContext')"
+check "Output of agent-dashboard governance ($EFFECTIVE_GOVERNANCE_LABEL):"$'\n\n'"| Domain |"$'\n\n'"Output of agent-dashboard settings ($PROJECT_SETTINGS_LABEL):"$'\n\n'"## Validation (personal)"$'\n'"- fac test" \
+    "$context" 'the project settings follow the governance table'
+
 # The update reports its last error line, or its exit status when it printed none.
 UPDATE_SCRIPT="$FIXTURE_DIR/update-config.sh"
 printf 'echo progress\nexit 0\n' > "$UPDATE_SCRIPT"

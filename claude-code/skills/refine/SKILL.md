@@ -10,7 +10,7 @@ Target the best implementation of the behavior already there, weighing simplicit
 
 Observable behavior is whatever anything outside the code can see: a public API's results, CLI output and exit codes, file and wire formats, persisted data, error text, side effects, and ordering or timing a caller could notice. Every change made without asking preserves it, however wrong it looks. Step 5 names the two exceptions: a **Harden** move, and a bug with one clear fix.
 
-Every pass writes a report, under `practices/reports.md`: read that file before the first edit, and start the report once scope and mode are resolved, with `--skill refine` and a `--subject` naming the component where the scope is one.
+Every pass writes a report, under `practices/reports.md`: read that file before the first edit, and start the report once scope and mode are resolved, with `--skill refine` and a `--subject` naming the component where the scope is one. Before step 1, check for the dashboard, as `Record verbs` in `practices/agenda.md` describes, and where there is none, read `Without the dashboard` at the end of this skill too.
 
 Ask every question this skill puts to the user as a questionnaire, under the questionnaire rule in `output-styles/concise-plus.md`.
 
@@ -25,7 +25,7 @@ Scope given with the invocation is used as-is. Otherwise ask for it, offering th
 - This branch against the base branch: the branch `git symbolic-ref --short refs/remotes/origin/HEAD` names, or `main` where that fails
 - The previous commit, unless `HEAD~1` is the merge base with the base branch, which makes it the branch diff
 
-Mark exactly one option `(Recommended)`: the scope most worth refining now, judged by how much unrefined code it holds and how recently it changed, passing over code that work still open on the agenda will soon rewrite. List it first, then the rest in the order above. Unlike the other questions in this skill, scope always gets a recommendation, because some scope has to be picked and you have already surveyed the candidates.
+Mark exactly one option `(Recommended)`: the scope most worth refining now. Recommend the scope of the first open refine item on the agenda, or else, where the dashboard marks an area due, that area, because the rule on when to refine, under `What to record` in `practices/agenda.md`, already made that call. Otherwise judge by how much unrefined code a scope holds and how recently it changed, passing over code that work still open on the agenda will soon rewrite. List it first, then the rest in the order above. Unlike the other questions in this skill, scope always gets a recommendation, because some scope has to be picked and you have already surveyed the candidates.
 
 A scope too large to carry through every step is cut to a slice, and the report's `Scope` section names the rest.
 
@@ -112,11 +112,11 @@ Raise rather than make, however good:
 - A risky restructure of load-bearing code
 - Work too large for this pass
 
-Except an agent-owned decision: one the project's governance doc or instructions give to the agent, as `practices/decisions.md` defines it, such as a tuning constant or a layout choice. Make that call yourself in every mode, because raising it hands the user a decision they delegated. Implement it unless it is a risky restructure or too large, record it the moment you make it with `agent-dashboard call add --report <this pass's report>`, as `Calls` in `practices/agenda.md` describes, and list it by the call ID under the report's `Decided by the agent`, unless its domain's authority is `Autonomous`.
+Except an agent-owned decision: one the project's governance doc or instructions give to the agent, as `practices/decisions.md` defines it, such as a tuning constant or a layout choice. Make that call yourself in every mode, because raising it hands the user a decision they delegated. Implement it unless it is a risky restructure or too large, record it the moment you make it with `agent-dashboard call add --report <this pass's report>`, as `Calls` in `practices/agenda.md` describes, which lists it under the report's `Decided without asking` unless its domain's authority is `Autonomous`.
 
 ## 6. Review
 
-Open agenda items an earlier refine report opened that fall in scope join the raised items, read from that report by their ID: `agent-dashboard report list --skill refine --open` lists the reports with an item still open, `report show <name>` gives each one's items, and `item show <id>` says whether an item is still open. Check each against the current code first, locating it by its description since line numbers drift. An item already addressed, or whose code is gone, closes as resolved instead of being raised again.
+Open agenda items an earlier refine report opened that fall in scope join the raised items, read from that report by their ID: `agent-dashboard report list --skill refine --open` lists the reports with an item still open, `report show <name>` gives each one's items, and `item show <id>` says whether an item is still open. Check each against the current code first, locating it by its description since line numbers drift. An item already addressed, or whose code is gone, closes as resolved instead of being raised again. An earlier veto list of taste proposals joins as its proposals, one raised item each, and once they are settled, the work item that applies them closes with it.
 
 Walk the user through every raised item in one questionnaire, one question per item, bugs and other behavior changes first. Each question explains in plain terms what the code does and why, what is wrong, and the risk. Leave out an item in a domain the project's governance doc sets to `None`: it goes under `Needs your review`, and Step 8 routes it as `practices/governance.md` says, because no agent works in that domain.
 
@@ -128,7 +128,7 @@ Implement what the user chose. A new item the user defers goes into the report's
 
 In autonomous mode, skip the walkthrough: still close earlier items as resolved where the check above finds them addressed, leave every other earlier item where it is, and carry every new raised item, with its options and any recommendation, into the report's `Needs your review`. A raised item whose only ground is taste, under the taste bullet of `Raise for review`, goes under `Taste proposals` instead, because nobody is there to weigh it and one item per proposal builds a queue the user never clears.
 
-Where an orchestrator dispatched this pass, as its plan says, it stands in for the user: instead of the walkthrough, end your turn by returning every raised item, taste proposals included, labeled `R1`, `R2`, and so on, with the question, options, and any recommendation Step 6 would put to the user. Leave Steps 7 and 8 until it answers, so the report is written once and IDs go only to the items still open after its answers: an ID taken for an item it then decides never reaches the agenda. Implement the orchestrator's answers when it resumes you, as you would the user's. An item it decides goes under `Changed in review`, opening with its label and `(orchestrator)`, and one it leaves open goes under `Needs your review`. Return the call IDs of your agent-owned decisions with the raised items, so the orchestrator's report can name them. Where the harness cannot resume you, fall back to autonomous mode.
+Where an orchestrator dispatched this pass, as its plan says, it stands in for the user: instead of the walkthrough, end your turn by returning every raised item, taste proposals included, labeled `R1`, `R2`, and so on, with the question, options, and any recommendation Step 6 would put to the user. Leave Steps 7 and 8 until it answers, so the report is written once and IDs go only to the items still open after its answers: an ID taken for an item it then decides never reaches the agenda. Implement the orchestrator's answers when it resumes you, as you would the user's. An item it decides goes under `Changed in review`, opening with its label and `(orchestrator)`, and one it leaves open goes under `Needs your review`. Return the call IDs of your agent-owned decisions with the raised items, so the orchestrator can weigh them with the rest. Where the harness cannot resume you, fall back to autonomous mode.
 
 ## 7. Validate
 
@@ -140,7 +140,7 @@ Then audit every prose file this session wrote against the writing standards.
 
 ## 8. Report
 
-Close the run as `Closing a run` in `practices/reports.md` describes. The items it opens are one for each item in `Needs your review`, raised as a decision where it offers the user a choice, its question built from the item's explanation and options as Step 6 would ask it, or added as `practices/governance.md` routes a `None` domain, plus one review work item, as `practices/agenda.md` describes, for `Taste proposals` where it is not empty. `Decided by the agent` opens none, since `call add` recorded each of its calls for review. The items it closes are every earlier item this pass closed, as resolved when implemented or found addressed and as dropped on `drop`, and any item asking for this scope to be refined. Where the scope is a list of paths, the report's `result` is the `scope-hash.sh` output for them, taken now that the last edit to the scope has landed.
+Close the run as `Closing a run` in `practices/reports.md` describes. The items it opens are one for each item in `Needs your review`, raised as a decision where it offers the user a choice, its question built from the item's explanation and options as Step 6 would ask it, or added as `practices/governance.md` routes a `None` domain. Where `Taste proposals` is not empty, they also open one veto list holding them and the work item that applies them, blocked by it, as `Veto lists` in `practices/agenda.md` describes: every proposal the user does not veto gets applied by a later session, so word each option as the change it makes and where. The agent-owned decisions open none, since `call add` recorded each for review, and the server lists them under the report's `Decided without asking`, beside a `Done` section for the items the pass closed, as `Body` in `practices/reports.md` describes. The items it closes are every earlier item this pass closed, as resolved when implemented or found addressed and as dropped on `drop`, and any item asking for this scope to be refined. Where the scope is a list of paths, the report's `result` is the `scope-hash.sh` output for them, taken now that the last edit to the scope has landed.
 
 The body after the front matter is a terse log of fragments, one line per item, no restating the diff. Keep the headings verbatim and in this order, omitting a section only when it is empty. Give options only where two or more real ones exist, and a `Recommendation` line only where Step 6 would mark one `(Recommended)`.
 
@@ -159,9 +159,6 @@ The body after the front matter is a terse log of fragments, one line per item, 
 ## Changed in review
 - <one line per item approved in Step 6, a bug fix as: defect, trigger, fix>
 
-## Decided by the agent
-- C<call id> <one line per agent-owned decision: what was chosen, and the alternative given up>
-
 ## Needs your review
 1. **#<id> <Title>** (`path:line`) - <proposed change>.
 
@@ -171,7 +168,8 @@ The body after the front matter is a terse log of fragments, one line per item, 
 Recommendation: (a)
 
 ## Taste proposals
-- #<review item id> <one line per autonomous taste-only proposal: what it would change, and where>
+Veto list #<decision id>, applied by #<work item id>
+- <one line per autonomous taste-only proposal: what it would change, and where>
 
 ## Baseline
 - `<command>` - <anything noteworthy>
@@ -179,3 +177,9 @@ Recommendation: (a)
 ```
 
 Name the submitted report and give the highlights in a sentence or two.
+
+## Without the dashboard
+In a project with no dashboard, the pass records as `Without the dashboard` in `practices/agenda.md` describes, and the steps above change where they lean on the agenda:
+- **Scope** - no earlier refine report or refine item exists to steer by, so recommend a scope by how much unrefined code it holds and how recently it changed alone
+- **Review** - no earlier item joins the raised items
+- **Report** - `Needs your review` and `Taste proposals` hold the pass's unanswered questions themselves, so the close raises no decision and no veto list, and `Taste proposals` drops its `Veto list` line. The agent-owned decisions go under `## Decided without asking`, after `Changed in review`, one line each: what was chosen, and the alternative given up

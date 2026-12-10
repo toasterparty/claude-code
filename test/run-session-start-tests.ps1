@@ -107,6 +107,44 @@ try {
     [System.IO.File]::WriteAllText((Join-Path $accentedRepo '.agent\AGENTS.md'), "memory caf$([char]0xE9)`n")
     $output = Invoke-Hook $Hook (@{ source = 'clear'; cwd = (Join-Path $accentedRepo 'sub') } | ConvertTo-Json -Compress) | ConvertFrom-Json
     Test-Case $true (([string]$output.hookSpecificOutput.additionalContext).EndsWith("`n`nmemory caf$([char]0xE9)")) 'a subdirectory of a non-ASCII repo loads the root project memory end to end'
+
+    # The effective governance table follows the docs where `agent-dashboard governance` prints one,
+    # run from the repo root, and nothing else changes where the command is missing or fails.
+    $stubBin = Join-Path $fixtureDir 'stub-bin'
+    $emptyBin = Join-Path $fixtureDir 'empty-bin'
+    New-Item -ItemType Directory -Path $stubBin, $emptyBin | Out-Null
+    $stub = Join-Path $stubBin 'agent-dashboard.ps1'
+    $savedPath = $env:PATH
+    $pathSeparator = [System.IO.Path]::PathSeparator
+    try {
+        Set-Content -LiteralPath $stub -Value 'if ($args[0] -ne ''governance'') { exit 2 }; "| Domain | Level | Set by |"; "| $(Split-Path -Leaf (Get-Location).Path) |"'
+        $env:PATH = "$stubBin$pathSeparator$savedPath"
+        Test-Case "Output of agent-dashboard governance ($EffectiveGovernanceLabel):`n`n| Domain | Level | Set by |`n| plain |" `
+            (Get-CommandSection $plain governance $EffectiveGovernanceLabel) 'the governance table is labeled and read from the repo root'
+        $env:PATH = $emptyBin
+        Test-Case '' (Get-CommandSection $plain governance $EffectiveGovernanceLabel) 'no agent-dashboard command adds no table'
+        Set-Content -LiteralPath $stub -Value '"| Domain |"; Write-Error "error: unreachable"; exit 1'
+        $env:PATH = "$stubBin$pathSeparator$savedPath"
+        Test-Case '' (Get-CommandSection $plain governance $EffectiveGovernanceLabel) 'a failing agent-dashboard command adds no table'
+
+        # The project settings follow the governance table end to end where `agent-dashboard settings`
+        # prints any, and add nothing where it prints nothing, as for a project with neither copy.
+        $settingsRepo = Join-Path $fixtureDir 'settings-repo'
+        git init -q $settingsRepo
+        Set-Content -LiteralPath $stub -Value 'switch ($args[0]) { ''governance'' { "| Domain |" } ''settings'' { if (Test-Path -LiteralPath .agent/settings.md) { "## Validation (personal)"; "- fac test" } } }'
+        $request = @{ source = 'startup'; cwd = $settingsRepo } | ConvertTo-Json -Compress
+        $output = Invoke-Hook $Hook $request | ConvertFrom-Json
+        Test-Case "Output of agent-dashboard governance ($EffectiveGovernanceLabel):`n`n| Domain |" `
+            $output.hookSpecificOutput.additionalContext 'a project with no settings adds none to the context'
+        New-Item -ItemType Directory -Path (Join-Path $settingsRepo '.agent') | Out-Null
+        New-Item -ItemType File -Path (Join-Path $settingsRepo '.agent/settings.md') | Out-Null
+        $output = Invoke-Hook $Hook $request | ConvertFrom-Json
+        Test-Case "Output of agent-dashboard governance ($EffectiveGovernanceLabel):`n`n| Domain |`n`nOutput of agent-dashboard settings ($ProjectSettingsLabel):`n`n## Validation (personal)`n- fac test" `
+            $output.hookSpecificOutput.additionalContext 'the project settings follow the governance table'
+    }
+    finally {
+        $env:PATH = $savedPath
+    }
 }
 finally {
     $env:GIT_CEILING_DIRECTORIES = $savedCeiling

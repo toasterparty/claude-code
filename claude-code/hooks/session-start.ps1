@@ -2,7 +2,9 @@
 # <repo>/.agent/AGENTS.md, which Claude Code itself loads only once a file under .agent/ is read, then
 # the doc index in <repo>/.agent/doc/index.md, which sessions skipped when told to read it, then the
 # governance docs in <repo>/doc/maintainer/governance.md and <repo>/.agent/governance.md, which
-# practices/governance.md makes mandatory reading, and update the deployed config when it lags main.
+# practices/governance.md makes mandatory reading, then the effective levels `agent-dashboard
+# governance` prints where the dashboard answers, then the project settings `agent-dashboard settings`
+# prints where any is set, and update the deployed config when it lags main.
 # The deploy stamps its commit beside hooks/. The root AGENTS.md loads natively through pluginConfigs
 # in settings.json, so printing it here would load it twice.
 #
@@ -22,6 +24,8 @@ $FetchTimeoutS = 3
 $ShortShaLen = 7
 $GovernanceLabel = 'governance doc: agent authority in each domain, as practices/governance.md describes'
 $PersonalGovernanceLabel = "personal governance doc: each row replaces the governance doc's row for the same domain"
+$EffectiveGovernanceLabel = "effective governance levels: the level each domain holds in this project with the account's defaults, which binds where the docs differ"
+$ProjectSettingsLabel = 'project settings: the validation to run before reporting done, the references to know, and the build and host limits to keep'
 $DocIndexLabel = 'doc index: read each doc when its line says a task needs it'
 # Claude Code exchanges hook JSON as UTF-8, but starts a hook on the OEM code page (437 in the US),
 # which the console streams and git's decoded output follow, and Windows PowerShell's Get-Content
@@ -67,6 +71,25 @@ function Get-RepoContext($root) {
     $sections -join "`n`n"
 }
 
+# Returns what `agent-dashboard <subcommand>` prints in the repo root as a context section, or nothing
+# where the command is missing or fails (the dashboard unreachable, the project not added) or prints
+# nothing, which leaves the docs alone.
+function Get-CommandSection($root, $subcommand, $label) {
+    if (-not (Get-Command agent-dashboard -ErrorAction SilentlyContinue)) { return }
+    $output = $null
+    $global:LASTEXITCODE = 0
+    Push-Location -LiteralPath $root
+    try {
+        # Windows PowerShell turns a native command's redirected stderr into a terminating error under Stop.
+        $ErrorActionPreference = 'Continue'
+        $output = (agent-dashboard $subcommand 2>$null) -join "`n"
+    }
+    catch { return }
+    finally { Pop-Location }
+    if ($global:LASTEXITCODE -ne 0 -or -not $output) { return }
+    "Output of agent-dashboard $subcommand ($label):`n`n$output"
+}
+
 # An install that predates the stamp, or main unreachable, leaves a commit empty and the config alone.
 function Test-Behind($deployed, $latest) {
     [bool]($deployed -and $latest -and $deployed -ne $latest)
@@ -100,7 +123,13 @@ function Invoke-SessionStart {
 
     $specific = @{ hookEventName = 'SessionStart' }
     if ($source -match $ContextSources -and $cwd) {
-        $context = Get-RepoContext (Resolve-RepoRoot $cwd)
+        $root = Resolve-RepoRoot $cwd
+        $sections = @(
+            Get-RepoContext $root
+            Get-CommandSection $root governance $EffectiveGovernanceLabel
+            Get-CommandSection $root settings $ProjectSettingsLabel
+        ) | Where-Object { $_ }
+        $context = $sections -join "`n`n"
         if ($context) { $specific.additionalContext = $context }
     }
 

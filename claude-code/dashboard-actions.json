@@ -8,6 +8,22 @@
       "prompt": "/next {item}"
     },
     {
+      "id": "research-item",
+      "label": "Research this",
+      "where": "item",
+      "when": "item_research_doable",
+      "prompt": "/next {item}",
+      "access": "read"
+    },
+    {
+      "id": "check-user-task",
+      "label": "Check this task",
+      "where": "item",
+      "when": "item_awaits_check",
+      "prompt": "The user marked user task {item} done. Run its check, the check line \"agent-dashboard item show {item}\" prints, without changing anything it checks. If the check passes, close the task with \"agent-dashboard item resolve {item} --evidence <what you saw>\". If it fails, return the task to the user with \"agent-dashboard item check-failed {item} --text <what failed>\". End your turn with what you found.",
+      "access": "read"
+    },
+    {
       "id": "ask-decision",
       "label": "Ask about this",
       "where": "item",
@@ -16,6 +32,18 @@
       "inputs": [
         {"id": "question", "label": "Your question", "type": "text", "required": true}
       ],
+      "access": "read"
+    },
+    {
+      "id": "research-goal",
+      "label": "Research before building",
+      "where": "goal",
+      "when": "goal_has_doable_research",
+      "prompt": "/next research {input.items}",
+      "inputs": [
+        {"id": "items", "label": "Research items to work, or none for every doable one", "type": "items", "kind": "research"}
+      ],
+      "model": "opus",
       "access": "read"
     },
     {
@@ -73,10 +101,19 @@
     },
     {
       "id": "triage-notes",
-      "label": "Triage the delivered notes",
+      "label": "Triage the inbox",
       "where": "project",
       "when": "project_has_untriaged_notes",
       "prompt": "/triage",
+      "access": "read"
+    },
+    {
+      "id": "groom",
+      "label": "Groom the agenda",
+      "where": "project",
+      "when": "always",
+      "prompt": "/groom",
+      "model": "opus",
       "access": "read"
     },
     {
@@ -85,6 +122,14 @@
       "where": "project",
       "when": "always",
       "prompt": "/tidy"
+    },
+    {
+      "id": "consult-agenda",
+      "label": "Consult me on the agenda",
+      "where": "project",
+      "when": "always",
+      "prompt": "/consult agenda",
+      "access": "read"
     }
   ]
 }
