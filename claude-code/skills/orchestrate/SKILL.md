@@ -17,7 +17,7 @@ An objective given with the invocation is used as-is, and may be new work no age
 
 Start the report under `practices/reports.md`, with `--skill orchestrate`, and a `--subject` slug where the invocation named an objective: the goal title's for a named goal. Fill it as the run goes, as `Report` below describes.
 
-The items the objective covers are every item for the default objective, the goal's for a named goal, and none where a named objective is new work. Before delegating an item, check that item alone against the repo, as `Reconciling` in `practices/agenda.md` classifies one: close it with `agent-dashboard item resolve`, linking the report, where it is already resolved, and leave it in place where it is unclear. Check no other item, because walking the agenda is the agenda upkeep pass `/groom`'s. An item blocked only by items the run will finish joins the objective, to start once they land, and an item blocked by a decision joins it once the user's answer lands, as `Pre-flight` describes. Any other blocked item stays out, with the items blocked by it. Research items, `--kind research`, go first, since their answers may raise decisions the building would otherwise guess at, and each runs read-only, as `What to record` in `practices/agenda.md` describes, as does the check of a user task marked `verifying`. A research item a decision waits on is open work like any other: a subagent answers it in the item's linked doc, or a new one under `.agent/doc/`, and you then raise the decision with its whole question, as `Decisions` in `practices/agenda.md` describes, leaving it to the user. Where that subagent runs a cheaper model than yours, its plan also has it draft the question, as `practices/question-drafting.md` describes.
+The items the objective covers are every item for the default objective, the goal's for a named goal, and none where a named objective is new work. Before delegating an item, check that item alone against the repo, as `Reconciling` in `practices/agenda.md` describes, closing it with `agent-dashboard item resolve`, linking the report, where it is already resolved. An item blocked only by items the run will finish joins the objective, to start once they land, and an item blocked by a decision joins it once the user's answer lands, as `Pre-flight` describes. Any other blocked item stays out, with the items blocked by it. Research items, `--kind research`, go first, since their answers may raise decisions the building would otherwise guess at, and each runs read-only, as `What to record` in `practices/agenda.md` describes, as does the check of a user task marked `verifying`. A research item a decision waits on is open work like any other: a subagent answers it in the item's linked doc, or a new one under `.agent/doc/`, and you then raise the decision with its whole question, as `Decisions` in `practices/agenda.md` describes, leaving it to the user. Where that subagent runs a cheaper model than yours, its plan also has it draft the question, as `practices/question-drafting.md` describes.
 
 Where only part of an item waits on a decision, carry out the part that does not, and narrow the item to what remains with `agent-dashboard item edit`.
 
@@ -49,15 +49,15 @@ Each plan also states, since a subagent never reads this skill:
 - That it sorts its open questions as `Unattended mode` in `practices/decisions.md` directs, and raises to the orchestrator what that does not settle
 - That it runs builds and tests in the foreground, up to the Bash tool's 10-minute limit, and backgrounds only longer work, because a subagent that backgrounds a build and ends its turn wakes the orchestrator at full context: one run spent a fifth of its orchestrator's input on those wakes
 - Which agenda items it adds and closes itself, each with the report linked where it writes one, as `practices/agenda.md` describes for a subagent, so two subagents never close the same item
-- That it records each choice it makes at its own discretion with `agent-dashboard call add --report <the run's report>` as it makes it, as `Calls` in `practices/agenda.md` describes
+- That it settles routine choices itself without a record, and records as a call, with `agent-dashboard call add --report <the run's report>` as it makes it, only a choice the user could observe and might plausibly veto, as `Decided without asking` in `practices/decisions.md` and `Calls` in `practices/agenda.md` describe
 - That its result lists those choices by call ID, the questions it raised, what it left untested, the follow-up work it found, and the items it added and closed
 
 ## Open questions
-After the pre-flight, the orchestrator stands in for the user and makes each call the run meets itself, the questions its subagents raise included, choices the user would see or feel included. A call is a decision made without asking, as `Decided without asking` in `practices/decisions.md` defines it, short of a question that blocks. In a repo with a governance doc, as `practices/governance.md` describes, the stand-in skips its `None` and `Supervised` domains, whose judgments stay with a human, and raises their questions as decisions instead.
+After the pre-flight, the orchestrator stands in for the user and settles itself every choice the run meets short of a question that blocks, the questions its subagents raise included, even one the user would see or feel. In a repo with a governance doc, as `practices/governance.md` describes, the stand-in skips its `None` and `Supervised` domains, whose judgments stay with a human, and raises their questions as decisions instead.
 
 A question blocks only where its likeliest answer would contradict a written design or plan, or where a wrong guess would throw away most of the objective's work, because a run that halts at every gap makes little progress, and a finished prototype is cheaper to correct than a stalled one. Raise it as a decision, as `Decisions` in `practices/agenda.md` describes, linking the report, mark the work it holds blocked by it, and take another thread. Expect few, since the pre-flight raised what the work plainly needed.
 
-Record every other call the moment it is made with `agent-dashboard call add --report <the run's report>`, as `Calls` in `practices/agenda.md` describes, which lists it under the report's `Decided without asking`, so the user can review what the run powered through, accepting or vetoing each call in the `Calls` tab. Hand each call back to the subagent that raised it, continuing it with its context through `SendMessage`, or else in a new delegation whose plan carries the answer.
+Settle every other choice yourself, and record as a call only one the user could observe and might plausibly veto, the moment it is made, with `agent-dashboard call add --report <the run's report>`, as `Calls` in `practices/agenda.md` describes. It lists the call under the report's `Decided without asking`, so the user can review what the run powered through, accepting or vetoing each call in the `Calls` tab. A routine choice gets no record, as `Decided without asking` in `practices/decisions.md` describes: a run that recorded every choice its subagents returned once left the user 144 calls to review. Hand each choice back to the subagent that raised it, continuing it with its context through `SendMessage`, or else in a new delegation whose plan carries the answer.
 
 ## Verifying
 Verify each delegation before anything builds on it: read its diff or findings, the evidence its result cites, and any screenshot or render it produced. Run the project's full validation yourself whenever something has landed since the last run and no subagent is building, rather than rerunning each delegation's checks, because a rerun per delegation competes with the builds running beside it, and one large run skipped every such rerun without a defect tracing to the gap. Before the close, wherever a subagent touched source, run `git status --short` and the full validation once more, because a subagent can leave scratch edits behind.
@@ -74,7 +74,7 @@ Weigh:
 - **Risk** - a risky build about to lean on an area is a reason to refine that area first
 - **Value** - a large body of new code, or code later work will copy, gains the most. A small fix gains too little to refine on its own
 
-A refine item already in the objective is that call made: run it in agenda order rather than weighing it again, because the user drops by hand any refine they judge not worth it.
+A refine item already in the objective is that judgment made: run it in agenda order rather than weighing it again, because the user drops by hand any refine they judge not worth it.
 
 Never refine beside feature work on the same files, because the refine's baseline moves under it. At the close, an area left feature-complete and unrefined gets its refine where room remains, and otherwise the refine item `practices/agenda.md` calls for.
 
@@ -89,7 +89,7 @@ Where the queue waits on one subagent that has been silent far longer than its w
 Stop only when the objective is met, when every remaining thread waits on a blocked question or an action only the user can take and `agent-dashboard answers` shows no answer the run has not taken up, or when the usage limit or the context left can no longer carry another delegation through verification. Finishing one body of work is no reason to stop: under the default objective, the run moves on to the next goal.
 
 ## Report
-Keep the report closable at every turn, because the user, not the stop rule, usually ends a long run. The server renders its `Done`, `Decided without asking`, `Blocked`, and `Untested` sections from the records linked to it, as `Body` in `practices/reports.md` describes, so link each as it happens: close each item with `--report` as it lands, its evidence naming the validation that passed, record each call with `call add --report`, and raise each blocked question with `--report`, blocking the work it holds. Check each subagent result's agenda items as it arrives, raising the decisions its questions call for. A message from the user that ends the run gets the close below before anything else.
+Keep the report closable at every turn, because the user, not the stop rule, usually ends a long run. The server renders its `Done`, `Decided without asking`, `Blocked`, and `Untested` sections from the records linked to it, as `Body` in `practices/reports.md` describes, so link each as it happens: close each item with `--report` as it lands, its evidence naming the validation that passed, record each call `Open questions` keeps with `call add --report`, and raise each blocked question with `--report`, blocking the work it holds. Check each subagent result's agenda items as it arrives, raising as decisions only the questions in it that `Open questions` finds blocking. A message from the user that ends the run gets the close below before anything else.
 
 The body after the front matter holds only what no record carries, such as a deviation from the objective or why the run stopped:
 
@@ -105,7 +105,7 @@ Close the run as `Closing a run` in `practices/reports.md` describes. Its calls 
 
 The decisions raised for blocked questions during the run, each linked as it was raised, count among the items it opened. Above Opus, where the close raises a batch of decisions the size `practices/question-drafting.md` sets, have their questions drafted as it describes, pointing the brief at the report's lines.
 
-Then close in chat in a couple of lines: what the run finished against its objective, the agenda in counts as `Chat reports` in `practices/agenda.md` describes, and the report's name.
+Then close in chat in a couple of lines: what the run finished against its objective and the report's name, mentioning the agenda only as `Chat reports` in `practices/agenda.md` allows.
 
 ## Without the dashboard
 In a project with no dashboard, the run records as `Without the dashboard` in `practices/agenda.md` describes, and the steps above change where they lean on the agenda:
@@ -116,7 +116,7 @@ In a project with no dashboard, the run records as `Without the dashboard` in `p
 - **Open questions** - a blocking question goes whole under the report's `Blocked`, and the work it holds under `Open work`
 - **Close** - what the dashboard close opens goes under `Open work` instead, and a `goal confirm` has no counterpart, since no goal exists
 
-The report file's body, with each agent-owned call, as `practices/decisions.md` defines one, marked `(agent-owned)` after its title:
+The report file's body, with each call on an agent-owned decision, as `practices/decisions.md` defines one, marked `(agent-owned)` after its title:
 
 ```
 # Orchestrate <objective>

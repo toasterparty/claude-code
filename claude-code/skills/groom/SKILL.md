@@ -31,7 +31,7 @@ The `Management` level decides the first two:
 
 | Level | Standing | Cheap to reverse |
 | --- | --- | --- |
-| Autonomous or Delegated | Make it | Make it, and record it as a call with `--domain Management` the moment it is made |
+| Autonomous or Delegated | Make it | Make it. Record a retype, a split, or a goal rename as a call with `--domain Management` the moment it is made, and settle a headline rewrite without a record |
 | Supervised | Make it | Propose it in one veto list |
 | None | Add one user task whose steps are the exact commands of every such change, in order | The same |
 
@@ -40,7 +40,7 @@ A call is reviewed after the change exists, so only a change one command undoes 
 ## 3. Walk the items
 Take each open item in agenda order, from its `item show`:
 1. **Reconcile** it as `Reconciling` classifies, against the repo, git history, `doc/`, `outbox/`, and earlier reports. Close a resolved one with `item resolve`, and drop one made moot, such as by code that is gone or another item that covers it, with `item drop`, each with its evidence. An unclear item, or one possibly outdated with no proof either way, joins the veto list of closes
-2. **Fix the format** its findings and your reading show. Cut a headline over 100 characters, or one carrying more than its one point, to that point, moving the rest into sub-bullets. Move a tag out of a headline into the field it names. Turn a wait in prose into a blocker, first adding the blocking item where none exists, as `Kinds and blockers` describes, and a source in parentheses into a reference. Move a status sub-bullet into a status entry, dropping the sub-bullet. Leave honest prose a finding matched, and list it under `Findings left`
+2. **Fix the format** its findings and your reading show. Cut a headline over 100 characters, or one carrying more than its one point, to that point, moving the rest into sub-bullets. Move a tag out of a headline into the field it names. Turn a wait in prose into a blocker, first adding the blocking item where none exists, as `Kinds and blockers` describes, and a source in parentheses into a reference. A wait on a pull request merging or a release, named only in a headline such as "When P4 merges, tell the team", is such a wait: add the user task or dated research item for the event that `Kinds and blockers` gives, block the item by it, and cut the wait from the headline. Move a status sub-bullet into a status entry, dropping the sub-bullet. Leave honest prose a finding matched, and list it under `Findings left`
 3. **Check its kind.** A user task an agent could do whole is retyped to work, or to research where it changes only the agenda and `.agent/doc/`. One an agent could do in part is split: the user task keeps the user's part, and the agent's part is a new item added after it. A user task whose effect an agent can confirm gets a `--check`. A user task the server made from a blocked note, as its status log says, becomes the decision or dated research item its wait is, where the wait is not a task of the user's. A work item that only looks into a question is retyped to research
 4. **Ask a never-asked decision.** Write its question with `decision ask`, as `Decisions` describes, where its options can be laid out now. Where they still need research, retype it to research instead, keeping the items it blocks blocked by it
 5. **Judge whether it can be acted on.** An item whose done state you cannot state from its text, its references, and the repo, such as a headline naming an area with no outcome, joins the decision of definitions
@@ -71,4 +71,4 @@ Close as `Closing a run` in `practices/reports.md` describes, the closes and the
 - #<id> <the finding, as `findings` words it> - <why the prose stays>
 ```
 
-In chat, report in a couple of lines, the agenda in counts as `Chat reports` in `practices/agenda.md` describes, adding how many items the pass closed and changed.
+In chat, report in a couple of lines how many items the pass closed and changed and what it raised, since those changes are the whole of its work. Leave out the agenda's other counts unless the user's message mentions the agenda, as `Chat reports` in `practices/agenda.md` describes.

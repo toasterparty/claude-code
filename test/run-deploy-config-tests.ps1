@@ -29,7 +29,7 @@ function Write-Fixture($path, $text) {
 function New-Payload($root) {
     Write-Fixture (Join-Path $root 'CLAUDE.md') "rules`n"
     Write-Fixture (Join-Path (Join-Path $root 'hooks') 'session-start.ps1') "new hook`n"
-    Write-Fixture (Join-Path $root 'settings.json') "{`"hooks`":{`"start`":`"{{SESSION_START}}`"},`"tracked`":`"new`"}`n"
+    Write-Fixture (Join-Path $root 'settings.json') "{`"hooks`":{`"start`":`"{{SESSION_START}}`",`"part`":`"{{SESSION_START}} --context-part 2`"},`"tracked`":`"new`"}`n"
 }
 
 function Invoke-Deploy($source, $home_, $commit = $Commit) {
@@ -57,6 +57,7 @@ try {
     Test-Case $Commit (Read-Text (Join-Path $home_ '.deployed-commit')) 'the stamp names the deployed commit'
     $expectedStart = 'powershell -NoProfile -NonInteractive -File "{0}"' -f (Join-Path (Join-Path $home_ 'hooks') 'session-start.ps1')
     Test-Case $expectedStart (Get-Content -Raw (Join-Path $home_ 'settings.json') | ConvertFrom-Json).hooks.start 'a hook placeholder resolves to its script in the home'
+    Test-Case "$expectedStart --context-part 2" (Get-Content -Raw (Join-Path $home_ 'settings.json') | ConvertFrom-Json).hooks.part 'a hook placeholder keeps the arguments after it'
 
     # A redeploy replaces each payload entry whole and keeps everything else of the user's.
     $home_ = Join-Path $fixtureDir 'existing'

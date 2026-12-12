@@ -29,7 +29,7 @@ build_payload() {
     mkdir -p "$1/hooks"
     printf 'rules\n' > "$1/CLAUDE.md"
     printf 'new hook\n' > "$1/hooks/session-start.sh"
-    printf '{"hooks":{"start":"{{SESSION_START}}"},"tracked":"new"}\n' > "$1/settings.json"
+    printf '{"hooks":{"start":"{{SESSION_START}}","part":"{{SESSION_START}} --context-part 2"},"tracked":"new"}\n' > "$1/settings.json"
 }
 
 deploy() {
@@ -49,6 +49,7 @@ check ok "$(deploy "$payload" "$home")" 'a fresh home deploys'
 check './.deployed-commit ./CLAUDE.md ./hooks ./hooks/session-start.sh ./settings.json ' "$(list_entries "$home")" 'a fresh home holds the payload and nothing else'
 check "$COMMIT" "$(cat "$home/.deployed-commit")" 'the stamp names the deployed commit'
 check "bash \"$home/hooks/session-start.sh\"" "$(jq -r '.hooks.start' "$home/settings.json")" 'a hook placeholder resolves to its script in the home'
+check "bash \"$home/hooks/session-start.sh\" --context-part 2" "$(jq -r '.hooks.part' "$home/settings.json")" 'a hook placeholder keeps the arguments after it'
 
 # A redeploy replaces each payload entry whole and keeps everything else of the user's.
 home="$fixture_dir/existing"

@@ -94,8 +94,9 @@ swap_entries() {
 }
 
 # Hook commands need an absolute path, which only exists once the Claude home is known,
-# so the tracked settings.json carries a placeholder instead. The agent-dashboard hook names the binary
-# where the dashboard's install-and-add line puts it (~/.local/bin), the same for every Claude home of the user.
+# so the tracked settings.json carries a placeholder instead, which arguments may follow. The
+# agent-dashboard hook names the binary where the dashboard's install-and-add line puts it
+# (~/.local/bin), the same for every Claude home of the user.
 resolve_hook_placeholders() {
     jq --arg permission_gate "bash \"$claude_dir/hooks/permission-gate.sh\"" \
         --arg guidance_gate "bash \"$claude_dir/hooks/guidance-gate.sh\"" \
@@ -104,7 +105,16 @@ resolve_hook_placeholders() {
         --arg session_reserve "bash \"$claude_dir/hooks/session-reserve.sh\"" \
         --arg session_reserve_poll "bash \"$claude_dir/hooks/session-reserve-poll.sh\"" \
         --arg agent_dashboard_hook "\"$HOME/.local/bin/agent-dashboard\" hook" \
-        'walk(if . == "{{PERMISSION_GATE}}" then $permission_gate elif . == "{{GUIDANCE_GATE}}" then $guidance_gate elif . == "{{SESSION_START}}" then $session_start elif . == "{{AGENDA_REMINDER}}" then $agenda_reminder elif . == "{{SESSION_RESERVE}}" then $session_reserve elif . == "{{SESSION_RESERVE_POLL}}" then $session_reserve_poll elif . == "{{AGENT_DASHBOARD_HOOK}}" then $agent_dashboard_hook else . end)' "$1"
+        '{
+            "{{PERMISSION_GATE}}": $permission_gate,
+            "{{GUIDANCE_GATE}}": $guidance_gate,
+            "{{SESSION_START}}": $session_start,
+            "{{AGENDA_REMINDER}}": $agenda_reminder,
+            "{{SESSION_RESERVE}}": $session_reserve,
+            "{{SESSION_RESERVE_POLL}}": $session_reserve_poll,
+            "{{AGENT_DASHBOARD_HOOK}}": $agent_dashboard_hook
+        } as $commands
+        | walk(if type == "string" then reduce ($commands | to_entries[]) as $hook (.; split($hook.key) | join($hook.value)) else . end)' "$1"
 }
 
 # Enforces the tracked settings.json keys onto the Claude home's settings.json, keeping every key the

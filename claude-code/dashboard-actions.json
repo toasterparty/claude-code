@@ -130,6 +130,37 @@
       "when": "always",
       "prompt": "/consult agenda",
       "access": "read"
+    },
+    {
+      "id": "verify-user-tasks",
+      "label": "Verify",
+      "where": "user_tasks",
+      "when": "always",
+      "prompt": "Verify user tasks {selected} without changing anything they name; \"agent-dashboard item show <id>\" prints each. For each, find whether its state shows it done: run its check where it states one, else look for the evidence its headline and description imply, such as a file, a setting, a merged pull request, or a release. Where the evidence shows a task done, close it with \"agent-dashboard item resolve <id> --evidence <what you saw>\", whether or not the user marked it done. Where a task the user marked done fails its check, return it with \"agent-dashboard item check-failed <id> --text <what failed>\". Leave every other task open, with \"agent-dashboard item status <id> --text <what you checked and found>\". Raise no decision and add no item. End your turn with what you found for each task.",
+      "access": "read"
+    },
+    {
+      "id": "work-items",
+      "label": "Implement",
+      "where": "agent_work",
+      "when": "always",
+      "prompt": "/next {selected}"
+    },
+    {
+      "id": "orchestrate-items",
+      "label": "Orchestrate",
+      "where": "agent_work",
+      "when": "always",
+      "prompt": "/orchestrate the open items {selected}",
+      "model": "opus"
+    },
+    {
+      "id": "triage-entries",
+      "label": "Triage",
+      "where": "inbox",
+      "when": "always",
+      "prompt": "/triage the inbox entries {selected}",
+      "access": "read"
     }
   ]
 }

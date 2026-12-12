@@ -5,11 +5,12 @@ $IsWindowsHost = [System.Environment]::OSVersion.Platform -eq [System.PlatformID
 $HookShell = if ($IsWindowsHost) { 'powershell' } else { 'pwsh' }
 
 # Starts $hook under Windows PowerShell 5.1 (pwsh off Windows, which has no 5.1) with $request as UTF-8
-# on stdin, and returns the process for Receive-Hook. The hidden console starts on the OEM code page, as
-# Claude Code's hooks do, whatever the caller's console uses.
-function Start-Hook([string]$hook, [string]$request) {
+# on stdin and $arguments after the script on its command line, and returns the process for
+# Receive-Hook. The hidden console starts on the OEM code page, as Claude Code's hooks do, whatever the
+# caller's console uses.
+function Start-Hook([string]$hook, [string]$request, [string]$arguments = '') {
     $encoding = [System.Text.UTF8Encoding]::new($false)
-    $start = [System.Diagnostics.ProcessStartInfo]::new($HookShell, "-NoProfile -NonInteractive -File `"$hook`"")
+    $start = [System.Diagnostics.ProcessStartInfo]::new($HookShell, "-NoProfile -NonInteractive -File `"$hook`" $arguments")
     $start.UseShellExecute = $false
     $start.CreateNoWindow = $true
     $start.RedirectStandardInput = $true
@@ -40,6 +41,6 @@ function Receive-Hook([System.Diagnostics.Process]$process) {
     return $output
 }
 
-function Invoke-Hook([string]$hook, [string]$request) {
-    return Receive-Hook (Start-Hook $hook $request)
+function Invoke-Hook([string]$hook, [string]$request, [string]$arguments = '') {
+    return Receive-Hook (Start-Hook $hook $request $arguments)
 }

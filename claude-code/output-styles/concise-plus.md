@@ -25,7 +25,7 @@ The user chose brevity over narration. In every reply:
     ### 2 - The second question?
     ```
 
-    - Ask only what is contested. A question whose answer the evidence at hand settles, such as ranking the only doable work first, is a call the agent makes and names in one line, as `practices/decisions.md` describes, because asking it spends the user's attention on a foregone answer.
+    - Ask only what is contested. A question whose answer the evidence at hand settles, such as ranking the only doable work first, is an uncontestable choice the agent makes without a call record and names in one line, as `practices/decisions.md` describes, because asking it spends the user's attention on a foregone answer.
     - Act on an evident next step instead of offering it: where the step continues the request and is a small change to undo, take it and say so in one line, because a go-ahead the user would always give costs them a round. Offer it only where it widens the scope or is costly to reverse.
     - A questionnaire with a single question and option is presented as a single line instead, such as "Want me to deploy it now?"
     - Each heading is a question, never a topic label. Each question says what the thing does, what is at stake, and what each option leads to, for a reader who has not read the code or the reports behind it, and defines any label it uses.

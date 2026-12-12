@@ -123,6 +123,31 @@ try {
     Test-Case $false (Test-DenialHolds (Invoke-Gate 'Edit' '/repo/app.ts' $mention 'sub') $commonSentinel) 'a subagent that read common.md under an unread parent'
     Test-Case $true (Test-DenialHolds (Invoke-Gate 'Edit' '/repo/app.ts' $read 'sub') $commonSentinel) 'a subagent that never read common.md under a read parent'
 
+    # A main session's start loads the guidance its repo triggers, as session-start's parts recorded
+    # the way Claude Code records a SessionStart hook's context, so a later triggering call passes.
+    $guidedRepo = Join-Path $fixtureDir 'guided-repo'
+    New-Item -ItemType Directory -Path $guidedRepo | Out-Null
+    New-Item -ItemType File -Path (Join-Path $guidedRepo 'install.sh') | Out-Null
+    $sessionStart = Join-Path $TopDir 'claude-code\hooks\session-start.ps1'
+    function ConvertTo-StartPartLine($part) {
+        $request = ConvertTo-Json @{ source = 'startup'; cwd = $guidedRepo } -Compress
+        $output = Invoke-Hook $sessionStart $request "--context-part $part"
+        if (-not $output) { return }
+        $context = ($output | ConvertFrom-Json).hookSpecificOutput.additionalContext
+        $line = ConvertTo-Json @{ type = 'attachment'; attachment = @{ type = 'hook_additional_context'; hookName = 'SessionStart'; hookEvent = 'SessionStart'; content = @($context) } } -Depth 5 -Compress
+        return [regex]::Replace($line, '\\u00(27|3c|3e|26)', { [string][char][Convert]::ToInt32($args[0].Groups[1].Value, 16) })
+    }
+    $partPrefix = '{{SESSION_START}} --context-part '
+    $settings = Get-Content -Raw (Join-Path $TopDir 'claude-code/settings.json') | ConvertFrom-Json
+    $parts = @($settings.hooks.SessionStart.hooks.command | Where-Object { $_.StartsWith($partPrefix) } | ForEach-Object { $_.Substring($partPrefix.Length) })
+    $started = Write-Fixture 'started.jsonl' @($parts | ForEach-Object { ConvertTo-StartPartLine $_ })
+    $startedPart1 = Write-Fixture 'started-part-1.jsonl' (ConvertTo-StartPartLine 1)
+    $guidedScript = Join-Path $guidedRepo 'install.sh'
+    Test-Case '' (Invoke-Gate 'Edit' $guidedScript $started) 'an edit whose guidance the session start loaded passes'
+    $denial = Invoke-Gate 'Edit' $guidedScript $startedPart1
+    Test-Case $false (Test-DenialHolds $denial $commonSentinel) 'a file a loaded part holds is left out of the denial'
+    Test-Case $true (Test-DenialHolds $denial (Get-SentinelOf 'languages/bash.md')) 'a file no loaded part holds is still denied'
+
     # A transcript the hook cannot find fails open, so a garbled non-ASCII path would allow this call.
     $accentedDir = Join-Path $fixtureDir "caf$([char]0xE9)"
     New-Item -ItemType Directory -Path $accentedDir | Out-Null

@@ -117,6 +117,26 @@ cp "$FIXTURE_DIR/mention.jsonl" "$FIXTURE_DIR/read/subagents/agent-sub.jsonl"
 check 0 "$(denial_holds "$(run_gate Edit /repo/app.ts "$FIXTURE_DIR/mention.jsonl" sub)" "$common_sentinel")" 'a subagent that read common.md under an unread parent'
 check 1 "$(denial_holds "$(run_gate Edit /repo/app.ts "$FIXTURE_DIR/read.jsonl" sub)" "$common_sentinel")" 'a subagent that never read common.md under a read parent'
 
+# A main session's start loads the guidance its repo triggers, as session-start's parts recorded the
+# way Claude Code records a SessionStart hook's context, so a later triggering call passes.
+guided_repo="$FIXTURE_DIR/guided-repo"
+mkdir -p "$guided_repo"
+: > "$guided_repo/install.sh"
+start_part_record() {
+    printf '{"source":"startup","cwd":"%s"}' "$guided_repo" |
+        bash "$TOP_DIR/claude-code/hooks/session-start.sh" --context-part "$1" |
+        jq -c '{type: "attachment", attachment: {type: "hook_additional_context", hookName: "SessionStart", hookEvent: "SessionStart", content: [.hookSpecificOutput.additionalContext]}}'
+}
+for part in $(jq -r '.hooks.SessionStart[].hooks[].command | select(startswith("{{SESSION_START}} --context-part ")) | ltrimstr("{{SESSION_START}} --context-part ")' \
+    "$TOP_DIR/claude-code/settings.json"); do
+    start_part_record "$part"
+done >"$FIXTURE_DIR/started.jsonl"
+start_part_record 1 >"$FIXTURE_DIR/started-part-1.jsonl"
+check '' "$(run_gate Edit "$guided_repo/install.sh" "$FIXTURE_DIR/started.jsonl")" 'an edit whose guidance the session start loaded passes'
+denial="$(run_gate Edit "$guided_repo/install.sh" "$FIXTURE_DIR/started-part-1.jsonl")"
+check 0 "$(denial_holds "$denial" "$common_sentinel")" 'a file a loaded part holds is left out of the denial'
+check 1 "$(denial_holds "$denial" "$(sentinel_of languages/bash.md)")" 'a file no loaded part holds is still denied'
+
 # A transcript the hook cannot find fails open, so a garbled non-ASCII path would allow this call.
 accented_dir="$FIXTURE_DIR/caf"$'\xc3\xa9'
 mkdir -p "$accented_dir"

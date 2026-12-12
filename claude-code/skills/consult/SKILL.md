@@ -41,7 +41,7 @@ Each question:
 - **Stays neutral** - recommend an option, with the reason, only where it is strongly advisable
 - **Shows its history** - revisiting a decision quotes it, from a report or the session, and says why it is back
 
-A dashboard session can still be answered: its questionnaire reaches the user as a form, as `Dashboard sessions` in `practices/decisions.md` describes. Where nobody can answer (a subagent, or a headless run the dashboard did not start), close the run as `Closing a run` in `practices/reports.md` describes, raising each question as a decision, with your lean marked recommended, as `Decisions` in `practices/agenda.md` describes, and listing each under `Open` in the report body Step 4 gives. Then stop. A subagent returns those questions to its parent session instead of raising them, as `practices/agenda.md` says.
+A dashboard session can still be answered: its questionnaire reaches the user as a form, as `Dashboard sessions` in `practices/decisions.md` describes. Where nobody can answer, as in a headless run the dashboard did not start, close the run as `Closing a run` in `practices/reports.md` describes, raising each question as a decision, with your lean marked recommended, as `Decisions` in `practices/agenda.md` describes, and listing each under `Open` in the report body Step 4 gives. Then stop. A subagent closes the same way but returns those questions to its parent session instead of raising them, as `practices/agenda.md` says.
 
 ## 4. Close
 Flag answers that conflict with each other, the standards, or research findings, and ask the user to resolve them in another round.
@@ -62,7 +62,7 @@ Then close the run as `Closing a run` in `practices/reports.md` describes, befor
 - #<id> <question left unanswered, with your lean if the user never saw it>
 ```
 
-Report in a couple of lines: what the consult settled and left open, and the agenda in counts, as `Chat reports` in `practices/agenda.md` describes. The conclusions live in the report, the docs, and the items, not in chat. Where the subject is a change and the interview left findings against it, then ask in one line whether to write the review findings to `.agent/outbox/review-<subject>-<YYYY-MM-DD>.md`.
+Report in a couple of lines: what the consult settled and left open, mentioning the agenda only as `Chat reports` in `practices/agenda.md` allows. The conclusions live in the report, the docs, and the items, not in chat. Where the subject is a change and the interview left findings against it, then ask in one line whether to write the review findings to `.agent/outbox/review-<subject>-<YYYY-MM-DD>.md`.
 
 The review file holds one comment per finding, most consequential first, each paired with the one line range of the change's new side that best demonstrates it. Word each comment as a reviewer posting it on a PR: what the code does, the value it works against, and the change asked for, with no reference to this consult, since the user may paste it into a review as written.
 

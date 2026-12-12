@@ -4,8 +4,15 @@
 # behind: deployed commit, commit main points at, 1 when the hook should update the config, else 0.
 # update: deployed commit, commit main points at, why the update failed (- when it succeeded), expected message.
 # context: files under the repo root (any of memory, index, governance, and personal, comma-separated),
-# expected additional context, with <memory>, <index>, <governance>, and <personal> standing for each
-# file's path and \n for a newline.
+# expected own sections joined by a blank line, with agent-dashboard absent, <memory>, <index>,
+# <governance>, and <personal> standing for each file's path, and \n for a newline.
+# guidance: the repo's paths, comma-separated, then the guidance files they trigger, comma-separated in
+# load order, both read against the deployed claude-code/hooks/guidance-triggers.tsv.
+# part: the part number wanted, the lengths of the sections, comma-separated, then the sections the part
+# holds, numbered from 1 and comma-separated. Section N repeats the Nth letter of the alphabet.
+# chunk: the body lengths of the lines of a section headed `Section:`, comma-separated, with CxL for C
+# lines of length L, then the line range each chunk holds, comma-separated, or - for a section left
+# whole. Line N repeats the Nth letter of the alphabet, wrapping after z.
 
 # Up to date
 behind	0123456789abcdef0123456789abcdef01234567	0123456789abcdef0123456789abcdef01234567	0
@@ -41,3 +48,51 @@ context	governance,personal	Contents of <governance> (governance doc: agent auth
 # The doc index alone, and between project memory and the governance docs
 context	index	Contents of <index> (doc index: read each doc when its line says a task needs it):\n\nindex
 context	memory,index,governance,personal	Contents of <memory> (project memory):\n\nmemory\n\nContents of <index> (doc index: read each doc when its line says a task needs it):\n\nindex\n\nContents of <governance> (governance doc: agent authority in each domain, as practices/governance.md describes):\n\ngovernance\n\nContents of <personal> (personal governance doc: each row replaces the governance doc's row for the same domain):\n\npersonal
+
+# A repo's paths load what an edit of each would trigger, in table order, whatever the tool
+guidance	-	-
+guidance	notes.txt	-
+guidance	src/main.rs	languages/common.md,practices/testing.md,practices/failures.md,practices/debugging.md,languages/rust.md
+guidance	install.sh,README.md	languages/english.md,languages/common.md,practices/testing.md,practices/failures.md,practices/debugging.md,languages/bash.md
+guidance	docs/NOTES.MD	languages/english.md
+guidance	Cargo.toml	languages/rust.md
+
+# An untracked .agent counts as a top-level entry; its doc/ is exempt from the prose rules
+guidance	.agent	practices/agent-dir.md
+guidance	.agent/doc/notes.md	practices/agent-dir.md
+guidance	.agent/doc/notes.md,docs/design.md	languages/english.md,practices/agent-dir.md
+guidance	AGENTS.md	languages/english.md,practices/agent-dir.md
+guidance	.agent/reports/20261201a-next.md	languages/english.md,practices/agent-dir.md,practices/reports.md
+
+# A governance doc loads the practice that makes it binding
+guidance	doc/maintainer/governance.md	languages/english.md,practices/governance.md,practices/governance/template.md
+
+# Sections pack whole into parts shorter than 10000 characters, joined by a blank line
+part	1	4000,4000,4000	1,2
+part	2	4000,4000,4000	3
+part	3	4000,4000,4000	-
+part	1	4998,4999	1,2
+part	1	4999,4999	1
+part	2	4999,4999	2
+part	1	9999	1
+part	1	-	-
+
+# Each section goes to the first part with room for it, in order within a part
+part	1	6000,5000,3000	1,3
+part	2	6000,5000,3000	2
+part	1	9000,9000,500,600	1,3
+part	2	9000,9000,500,600	2,4
+
+# A section too long for a part of its own is left to guidance-gate
+part	1	10000,5	2
+
+# A section shorter than 10000 characters stays whole; one that long splits at line boundaries into
+# chunks under that, each headed with its line range
+chunk	99x99	-
+chunk	100x99	1-99,100-100
+chunk	300x99	1-99,100-198,199-297,298-300
+chunk	9989	-
+
+# A line too long for a chunk is cut at character boundaries, and the lines after it share its last cut
+chunk	9990	1-1,1-1
+chunk	5,25000,5	1-1,2-2,2-2,2-3

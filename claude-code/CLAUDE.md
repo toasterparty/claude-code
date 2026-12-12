@@ -32,7 +32,7 @@ Monitor: filter to the lines that mean done or failed, never progress lines. Eve
 - Immutability, a single source of truth, minimal symbol scope, and only what is strictly necessary exposed in UI and config
 
 # Guidance files
-Paths in this file and in every guidance file are relative to this file's directory. A guidance file whose trigger a file tool call's path shows reaches you on its own: the first such call in a context is denied with the file's full text, so apply it and retry. `hooks/guidance-triggers.tsv` lists those triggers: prose files, code files, and files under `.agent/`. Read each file below on the triggers no path shows, once per session and again after a compaction drops it:
+Paths in this file and in every guidance file are relative to this file's directory. `hooks/guidance-triggers.tsv` lists the guidance files a path triggers: prose files, code files, and files under `.agent/`. A main session starts, and resumes after a compaction, with every guidance file its repo's paths trigger already loaded. Any other such file reaches you on its own: the first file tool call whose path triggers it is denied with the file's full text, so apply it and retry. Read each file below on the triggers no path shows, once per session and again after a compaction drops it, unless its text is already in context:
 - `languages/english.md`: before writing prose that outlives the session outside a `.md` file, such as comments, docstrings, and user-facing strings
 - `languages/common.md`, plus the language's own file: on the code rule in AI Rules
 - `practices/decisions.md`: before putting a decision to the user, and before deciding one yourself in unattended mode
