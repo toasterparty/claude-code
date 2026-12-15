@@ -15,5 +15,10 @@ Use a clone, never `git worktree add`, even for another branch of the same repo.
 - Run every git write as `git -C .agent/git/<name> <command>` with no other option. The hook recognizes only that form, so `cd .agent/git/<name> && git checkout x` is still denied.
 - Before reading an existing clone, `fetch --tags` and then `reset --hard @{u}`, so no decision rests on an outdated commit. Prefer the reset to `pull`, which can refuse to merge in a shallow clone, because nothing in the clone needs preserving.
 
+## Trees in use
+Before the first edit in a checkout other than the session's own, run `git status --short` and `git branch --show-current` there. Changes you did not make, or a branch your change does not belong on, mean the user or another session is using it: make the change in a clone, and hand over a patch in `.agent/outbox/` with the command that applies it. Edit in place where the user said the tree is free.
+
+A job that starts hours later names its branch or commit, and never reads what is checked out when it starts.
+
 ## Lifetime
 A clone of a related repository on its default branch persists across sessions, because later tasks keep asking about the same client or library. Every other clone, of this repo or of another repo at a branch or PR, is task-scoped: `rm -rf` it once the task stops needing it. `/tidy` purges task-scoped clones and spares persistent ones. It also leaves every `.agent/git/dashboard-*` clone alone: the dashboard owns it (a prepared change's scratch clone) and deletes it once the change is applied or rejected.

@@ -6,9 +6,10 @@ Layer instructions and docs so each reader pays only for the depth their task ne
 - Each file serves one reader task whole. A reader who must open a sibling file to finish their task is paying for coupling: move the fact into the file whose task needs it, and link sideways only to a different task. A fact two files both need lives in one of them, which the other names with a trigger, never in both.
 
 ## Instructions an agent follows
-A rule in a `CLAUDE.md`, a skill, or a guidance file is judged by the behavior it changes, never by its length. It is exempt from the Concise+ rule on length and from Rhythm, because one misread or one blocked tool call costs more than the words that would have prevented it.
+A rule in a `CLAUDE.md`, a skill, or a guidance file earns its place by the behavior it changes, and every session that loads it pays for its length. It is exempt from Rhythm.
+- Before adding a rule, find the text that already covers the case, and sharpen, move, or replace it. A rule that was loaded and ignored needs another form, such as a number, a concrete boundary, or a place nearer the moment of use, never a second copy or more emphasis. Cut about as much as you add.
 - Write the rule so the reader can act on it without decoding it. Where a compressed phrasing and a plain one differ in length, take the plain one.
-- Follow the rule with its reason wherever the reason is not obvious. A reader who knows the reason applies the rule correctly to cases it never named, and a later editor can tell whether the rule still earns its place.
+- Say what to do and how. Add the reason only where a reader without it would misapply the rule, in one clause, and leave the incident behind it to the commit or the report.
 - Give one example where the boundary of the rule is unclear.
 - Where a hook enforces a policy, state the instruction in the hook's own terms and scope, and put the remedy in the hook's denial message. An instruction narrower than its hook invites the calls the hook then blocks.
 - Change an instruction on evidence of what agents did (a denial log, a transcript, a user correction) in preference to a reading of its wording.

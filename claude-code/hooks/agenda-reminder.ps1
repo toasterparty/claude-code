@@ -14,7 +14,7 @@ $ErrorActionPreference = 'Stop'
 # The agent's own working files are not project work.
 $AgentDirPattern = '(^|/)\.agent/'
 
-$Reminder = 'This session has now edited project files. Before reporting the task done, record the open work it resolved and left open through agent-dashboard, as practices/agenda.md (beside CLAUDE.md in the Claude home directory) describes. This reminder appears once per session.'
+$Reminder = 'This session has now edited project files. In a project on the agent-dashboard, record the open work it resolved and left open before reporting the task done, as practices/agenda.md (beside CLAUDE.md in the Claude home directory) describes. This reminder appears once per session.'
 
 $MarkerDir = Join-Path ([System.IO.Path]::GetTempPath()) 'claude-agenda-reminder'
 $SessionIdPattern = '^[A-Za-z0-9_-]+$'

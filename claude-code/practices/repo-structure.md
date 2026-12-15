@@ -17,7 +17,7 @@ doc/maintainer/governance.md   agent authority in each domain, opt-in: see pract
 ```
 
 ## Docs
-- Keep `README.md` minimal, as `practices/artifacts.md` describes. Anything longer moves to `doc/user/` or `doc/maintainer/`, with a link from the README.
+- Keep `README.md` to what the thing is and how to build and run it. Anything longer moves to `doc/user/` or `doc/maintainer/`, with a link from the README.
 - `doc/maintainer/references.md` lists the repositories this one relates to, created once the first one exists. It is the first place an agent looks for what it can clone into `.agent/git/` to answer a question about another repo, such as how a client calls this server's API, so every row carries the exact clone URL:
 
 | Repository | Clone URL | Relationship |
@@ -36,7 +36,7 @@ doc/maintainer/governance.md   agent authority in each domain, opt-in: see pract
 !.gitignore
 !extensions.json
 ```
-- Claude Code refuses an agent's write into `.vscode/`, as into every folder it protects (`.git/`, `.cargo/`, `.devcontainer/`, `.claude/`, and others), and no permission rule or hook clears that. Write each file bound for such a folder to `.agent/outbox/` with its exact content instead, and add a user task linking it, as `practices/agenda.md` describes, for the user to copy into place. Never route the write through a script that slips it past the check.
+- Claude Code refuses an agent's write into `.vscode/`, as into every folder it protects (`.git/`, `.cargo/`, `.devcontainer/`, `.claude/`, and others), and no permission rule or hook clears that. Stage the file in `.agent/outbox/` and hand over the copy as the `!` rule in `CLAUDE.md` describes. Never route the write through a script that slips it past the check.
 
 ## Makefile
 Every project gets a top-level Makefile as its developer interface: a few memorable, hand-typed targets that hide the language, framework, and buildsystem. Keep it simple enough to read as introductory documentation. Before writing it, read `languages/make.md`.

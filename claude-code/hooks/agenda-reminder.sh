@@ -9,7 +9,7 @@
 # The agent's own working files are not project work.
 AGENT_DIR_PATTERN='(^|/)\.agent/'
 
-REMINDER='This session has now edited project files. Before reporting the task done, record the open work it resolved and left open through agent-dashboard, as practices/agenda.md (beside CLAUDE.md in the Claude home directory) describes. This reminder appears once per session.'
+REMINDER='This session has now edited project files. In a project on the agent-dashboard, record the open work it resolved and left open before reporting the task done, as practices/agenda.md (beside CLAUDE.md in the Claude home directory) describes. This reminder appears once per session.'
 
 # Per user, since /tmp is shared and the first user to create the directory would own it.
 MARKER_DIR="${TMPDIR:-/tmp}/claude-agenda-reminder-$UID"
