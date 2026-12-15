@@ -71,10 +71,11 @@ check 'stale Edit the README' "$("${with_external_diff[@]}" bash "$COMMIT_TITLE"
     'a configured external diff tool still lets tracked edits make it stale'
 
 unborn="$FIXTURE_DIR/unborn"
-git init -q "$unborn"
+git init -q --initial-branch=trunk "$unborn"
 printf 'first\n' > "$unborn/a.txt"
 bash "$COMMIT_TITLE" --repo "$unborn" --title 'Add a.txt'
 check_status 'fresh Add a.txt' "$unborn" 'a repo with no commits hashes'
+check 'trunk' "$(sed -n 3p "$unborn/.agent/commit-title.txt")" 'line 3 names the branch the title was written on'
 
 check_exit 2 'an empty title is rejected' --repo "$clone" --title ''
 check_exit 2 'a two-line title is rejected' --repo "$clone" --title $'One\nTwo'

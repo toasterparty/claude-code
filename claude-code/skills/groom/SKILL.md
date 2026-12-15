@@ -46,7 +46,7 @@ Take each open item in agenda order, from its `item show`:
 5. **Judge whether it can be acted on.** An item whose done state you cannot state from its text, its references, and the repo, such as a headline naming an area with no outcome, joins the decision of definitions
 
 ## 4. Goals and refines
-For each open goal but `General`:
+For each open goal:
 - With no objective, draft one as `Goals` describes, from its title, its items, and the docs they link, adding no scope its items do not support
 - With a title over 100 characters, rename it to its point
 

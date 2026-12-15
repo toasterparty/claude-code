@@ -204,5 +204,22 @@ else
     echo 'skipped 6 symlink checks: this account cannot create symlinks'
 fi
 
+# A dashboard project keeps triaged and archived entries in folders of the inbox
+folder_repo=$(new_inbox_repo)
+mkdir -p "$folder_repo/.agent/inbox/triaged" "$folder_repo/.agent/inbox/archived"
+printf 'read\n' > "$folder_repo/.agent/inbox/triaged/read.md"
+printf 'old\n' > "$folder_repo/.agent/inbox/archived/old.md"
+printf 'older plan\n' > "$folder_repo/.agent/inbox/triaged/plan.md"
+printf 'twice\n' > "$folder_repo/.agent/inbox/triaged/both.md"
+printf 'twice\n' > "$folder_repo/.agent/inbox/archived/both.md"
+check 'archived triaged/read.md to .agent/doc/_archive/triaged/read.md' "$(bash "$ARCHIVE_INBOX" --repo "$folder_repo" read.md)" 'a bare name is found in triaged/'
+check 'deleted archived/old.md' "$(bash "$CLEAR_INBOX" --repo "$folder_repo" old.md)" 'a bare name is found in archived/'
+check 'deleted plan.md' "$(bash "$CLEAR_INBOX" --repo "$folder_repo" plan.md)" 'a bare name the inbox itself holds is that file'
+check 'older plan' "$(<"$folder_repo/.agent/inbox/triaged/plan.md")" 'the same name in a folder stays'
+before=$(list_tree "$folder_repo")
+check_exit 2 'a bare name in both folders is rejected' "$CLEAR_INBOX" --repo "$folder_repo" both.md
+check_exit 2 'a bare name in both folders is not archived' "$ARCHIVE_INBOX" --repo "$folder_repo" both.md
+check "$before" "$(list_tree "$folder_repo")" 'a name in both folders deletes and moves nothing'
+
 printf '%s/%s passed\n' "$((total - failed))" "$total"
 [[ $failed -eq 0 ]]

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Moves the named files and directories from <repo>/.agent/inbox/ to <repo>/.agent/doc/_archive/,
-# keeping each name's path below the inbox, and prints "archived <name> to <destination>" for each.
+# keeping each name's path below the inbox, and prints "archived <name> to <destination>" for each,
+# a bare name found in any of the inbox's folders as inbox-names.sh resolves it.
 # An archive entry is never overwritten: a name already taken there gets "-2", "-3", ... before a
 # file's extension, or after a directory's name. Names are relative to the inbox for the reason
 # clear-inbox.sh gives, and every name is checked before the first move, so a missing name, or one

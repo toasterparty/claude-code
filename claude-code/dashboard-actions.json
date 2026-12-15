@@ -161,6 +161,23 @@
       "when": "always",
       "prompt": "/triage the inbox entries {selected}",
       "access": "read"
+    },
+    {
+      "id": "groom-goals",
+      "label": "Groom",
+      "where": "goals",
+      "when": "always",
+      "prompt": "/groom the goals {selected}",
+      "model": "opus",
+      "access": "read"
+    },
+    {
+      "id": "orchestrate-goals",
+      "label": "Orchestrate",
+      "where": "goals",
+      "when": "always",
+      "prompt": "/orchestrate the open work of the goals {selected}",
+      "model": "opus"
     }
   ]
 }

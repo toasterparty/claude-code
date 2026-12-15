@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Keeps a repo's recommended commit title in <repo>/.agent/commit-title.txt: line 1 the title, line 2
 # a hash of the working state it was written for (HEAD, branch, the diff against HEAD, and untracked
-# files). With --title, writes the file. Without, prints "fresh <title>" or "stale <title>", or
-# nothing when no title is stored. A commit, ref switch, stash, or edit since the write makes it stale.
+# files), and line 3 the branch it was written on, empty on a detached HEAD, so the dashboard can
+# hide a title drafted on another branch. With --title, writes the file. Without, prints
+# "fresh <title>" or "stale <title>", or nothing when no title is stored. A commit, ref switch,
+# stash, or edit since the write makes it stale.
 set -euo pipefail
 shopt -s nullglob inherit_errexit
 SCRIPT_DIR=$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )
@@ -33,14 +35,15 @@ fetch_state_hash() {
 }
 
 write_title() {
-    local top=$1 title=$2 title_file=$3 state_hash
-    [[ -n "$title" ]] || { echo "Error: --title is empty" >&2; exit 2; }
+    local top=$1 title=$2 title_file=$3 state_hash branch
+    [[ -n "$title" ]]|| { echo "Error: --title is empty" >&2; exit 2; }
     [[ "$title" != *$'\n'* ]] || { echo "Error: --title spans more than one line" >&2; exit 2; }
     [[ "$title" != [[:space:]]* && "$title" != *[[:space:]] ]] || { echo "Error: --title has leading or trailing whitespace" >&2; exit 2; }
     ((${#title} <= MAX_TITLE_LEN)) || { echo "Error: --title is ${#title} characters, over $MAX_TITLE_LEN" >&2; exit 2; }
     state_hash=$(fetch_state_hash "$top")
+    branch=$(git -C "$top" branch --show-current)
     bash "$SCRIPT_DIR/agent-dir/ensure-layout.sh" --repo "$top" >/dev/null
-    printf '%s\n%s\n' "$title" "$state_hash" > "$title_file.tmp"
+    printf '%s\n%s\n%s\n' "$title" "$state_hash" "$branch" > "$title_file.tmp"
     mv -f "$title_file.tmp" "$title_file"
 }
 
