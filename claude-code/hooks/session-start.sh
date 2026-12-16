@@ -5,16 +5,16 @@
 # With --context-part N it does neither, and instead loads part N of the session context. That is the
 # project memory in <repo>/.agent/AGENTS.md, which Claude Code itself loads only once a file under
 # .agent/ is read, then the doc index in <repo>/.agent/doc/index.md, which sessions skipped when told
-# to read it, then the governance docs in <repo>/doc/maintainer/governance.md and
-# <repo>/.agent/governance.md, which practices/governance.md makes mandatory reading, then the
-# effective levels `agent-dashboard governance` prints where the dashboard answers, then the project
-# settings `agent-dashboard settings` prints where any is set, and last, in a main session only, the
-# guidance files the repo's paths trigger in guidance-triggers.tsv, so guidance-gate need not deny the
-# session's first triggering call. The root AGENTS.md loads natively through pluginConfigs in
-# settings.json, so printing it here would load it twice. Claude Code shows the model only a preview
-# of one hook run's context beyond HOOK_CONTEXT_MAX_CHARS, so settings.json runs this hook once per
-# part. The repo's own sections lead, so a repo that overfills every part loses guidance, which
-# guidance-gate still gives, before them.
+# to read it, then the tracked governance doc in <repo>/doc/maintainer/governance.md, which
+# practices/governance.md makes mandatory reading, then the user's personal governance, from
+# `agent-dashboard governance` in a project on the dashboard and from <repo>/.agent/governance.md
+# elsewhere, then the project settings `agent-dashboard settings` prints where any is set, and last,
+# in a main session only, the guidance files the repo's paths trigger in guidance-triggers.tsv, so
+# guidance-gate need not deny the session's first triggering call. The root AGENTS.md loads natively
+# through pluginConfigs in settings.json, so printing it here would load it twice. Claude Code shows
+# the model only a preview of one hook run's context beyond HOOK_CONTEXT_MAX_CHARS, so settings.json
+# runs this hook once per part. The repo's own sections lead, so a repo that overfills every part
+# loses guidance, which guidance-gate still gives, before them.
 #
 # Every change here is mirrored in session-start.ps1, and test/session-start-cases.tsv must pass on both.
 
@@ -27,11 +27,17 @@ FETCH_TIMEOUT_S=3
 SHORT_SHA_LEN=7
 GOVERNANCE_LABEL='governance doc: agent authority in each domain, as practices/governance.md describes'
 PERSONAL_GOVERNANCE_LABEL="personal governance doc: each row replaces the governance doc's row for the same domain"
-EFFECTIVE_GOVERNANCE_LABEL="effective governance levels: the level each domain holds in this project with the account's defaults, which binds where the docs differ. This project is on the agent-dashboard: read practices/agenda.md before running a skill, asking a question, or reporting a task done"
+EFFECTIVE_GOVERNANCE_LABEL="effective governance: the user's personal doc where they keep one, each of whose rows replaces the governance doc's row for the same domain, then the level each domain holds in this project with the account's defaults, which binds where the docs differ. This project is on the agent-dashboard: read practices/agenda.md before running a skill, asking a question, or reporting a task done"
+UNREAD_GOVERNANCE_LINE='The personal governance could not be read. Hold every domain at Supervised or lower until "agent-dashboard governance" answers.'
 PROJECT_SETTINGS_LABEL='project settings: the validation to run before reporting done, the references to know, and the build and host limits to keep'
 DOC_INDEX_LABEL='doc index: read each doc when its line says a task needs it'
 TRIGGER_TABLE="$HOOK_DIR/guidance-triggers.tsv"
 GUIDANCE_LABEL='guidance file: rules for work on the paths that trigger it in hooks/guidance-triggers.tsv'
+
+# What agent-dashboard exits with outside every project, and what run_dashboard returns where the
+# command is not installed.
+EXIT_NOT_A_PROJECT=4
+EXIT_NO_COMMAND=127
 
 # A longer context reaches the model as a preview while the transcript keeps the whole text, where
 # guidance-gate would count the rest as read.
@@ -64,15 +70,38 @@ fetch_file_section() {
     printf 'Contents of %s (%s):\n\n%s' "$path" "$label" "$(<"$path")"
 }
 
-# Prints what `agent-dashboard <subcommand>` prints in the repo root as a context section, or nothing
-# where the command is missing or fails (the dashboard unreachable, the project not added) or prints
-# nothing, which leaves the docs alone.
-fetch_command_section() {
-    local root="$1" subcommand="$2" label="$3" output
-    command -v agent-dashboard >/dev/null 2>&1 || return 0
-    output="$(cd -- "$root" && agent-dashboard "$subcommand" 2>/dev/null)" || return 0
+# Prints what `agent-dashboard <subcommand>` prints in the repo root, and returns its exit code.
+run_dashboard() {
+    local root="$1" subcommand="$2"
+    command -v agent-dashboard >/dev/null 2>&1 || return "$EXIT_NO_COMMAND"
+    (cd -- "$root" && agent-dashboard "$subcommand" 2>/dev/null)
+}
+
+calc_command_section() {
+    local subcommand="$1" label="$2" output="$3"
     [[ -n $output ]] || return 0
     printf 'Output of agent-dashboard %s (%s):\n\n%s' "$subcommand" "$label" "$output"
+}
+
+# Prints the user's personal governance. A doc on disk counts only where no dashboard holds the
+# project, since an agent could have written it. A failure that leaves the personal doc unknown
+# leaves unknown what the user withheld, so it caps every domain.
+fetch_personal_governance_section() {
+    local root="$1" output status=0
+    output="$(run_dashboard "$root" governance)" || status=$?
+    case $status in
+        0) calc_command_section governance "$EFFECTIVE_GOVERNANCE_LABEL" "$output" ;;
+        "$EXIT_NOT_A_PROJECT" | "$EXIT_NO_COMMAND")
+            fetch_file_section "$root/.agent/governance.md" "$PERSONAL_GOVERNANCE_LABEL"
+            ;;
+        *) printf '%s' "$UNREAD_GOVERNANCE_LINE" ;;
+    esac
+}
+
+fetch_settings_section() {
+    local root="$1" output
+    output="$(run_dashboard "$root" settings)" || return 0
+    calc_command_section settings "$PROJECT_SETTINGS_LABEL" "$output"
 }
 
 # Prints a section, a header line ending in a colon, a blank line, and a body, NUL-terminated. A
@@ -126,9 +155,8 @@ fetch_own_sections() {
         "$(fetch_file_section "$root/.agent/AGENTS.md" 'project memory')" \
         "$(fetch_file_section "$root/.agent/doc/index.md" "$DOC_INDEX_LABEL")" \
         "$(fetch_file_section "$root/doc/maintainer/governance.md" "$GOVERNANCE_LABEL")" \
-        "$(fetch_file_section "$root/.agent/governance.md" "$PERSONAL_GOVERNANCE_LABEL")" \
-        "$(fetch_command_section "$root" governance "$EFFECTIVE_GOVERNANCE_LABEL")" \
-        "$(fetch_command_section "$root" settings "$PROJECT_SETTINGS_LABEL")"; do
+        "$(fetch_personal_governance_section "$root")" \
+        "$(fetch_settings_section "$root")"; do
         [[ -n $section ]] || continue
         calc_section_chunks "$section"
     done

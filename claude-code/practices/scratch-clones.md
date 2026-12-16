@@ -1,5 +1,5 @@
 # Scratch clones
-A scratch clone lives in `<repo>/.agent/git/<name>/`. It is yours: every local git command is allowed there and nothing in it needs preserving.
+A scratch clone lives in `<repo>/.agent/git/<name>/`. It is yours: every local git command is allowed there.
 
 Use a clone, never `git worktree add`, even for another branch of the same repo. A worktree writes refs and metadata into the user's `.git`, which the user then has to review. A clone touches nothing of theirs.
 
@@ -13,12 +13,16 @@ Use a clone, never `git worktree add`, even for another branch of the same repo.
 
 ## Using
 - Run every git write as `git -C .agent/git/<name> <command>` with no other option. The hook recognizes only that form, so `cd .agent/git/<name> && git checkout x` is still denied.
-- Before reading an existing clone, `fetch --tags` and then `reset --hard @{u}`, so no decision rests on an outdated commit. Prefer the reset to `pull`, which can refuse to merge in a shallow clone, because nothing in the clone needs preserving.
+- Before reading an existing clone, `fetch --tags` and then `reset --hard @{u}`, so no decision rests on an outdated commit. Prefer the reset to `pull`, which can refuse to merge in a shallow clone. Where the clone holds unapplied work, as `Lifetime` below defines it, another session may need it: make a clone of your own.
 
 ## Trees in use
-Before the first edit in a checkout other than the session's own, run `git status --short` and `git branch --show-current` there. Changes you did not make, or a branch your change does not belong on, mean the user or another session is using it: make the change in a clone, and hand over a patch in `.agent/outbox/` with the command that applies it. Edit in place where the user said the tree is free.
+Before the first edit in a checkout other than the session's own, run `git status --short` and `git branch --show-current` there. Changes you did not make, or a branch your change does not belong on, mean the user or another session is using it: make the change in a clone, and hand over a patch, as `Deliverables` in `practices/agent-dir.md` describes, with the command that applies it. Edit in place where the user said the tree is free.
 
 A job that starts hours later names its branch or commit, and never reads what is checked out when it starts.
 
 ## Lifetime
-A clone of a related repository on its default branch persists across sessions, because later tasks keep asking about the same client or library. Every other clone, of this repo or of another repo at a branch or PR, is task-scoped: `rm -rf` it once the task stops needing it. `/tidy` purges task-scoped clones and spares persistent ones. It also leaves every `.agent/git/dashboard-*` clone alone: the dashboard owns it (a prepared change's scratch clone) and deletes it once the change is applied or rejected.
+`rm -rf` a clone that held a change once its patch is applied, because nothing else can tell that it was. Leave any other clone for the next session to reuse: one untouched for 7 days is deleted, by the dashboard's runner in a project on the agent-dashboard and by `/tidy` elsewhere.
+
+A clone that holds unapplied work is never deleted that way: uncommitted changes, untracked files included, a stash, or a commit that was not fetched from a remote.
+
+Leave every `.agent/git/dashboard-*` clone alone: the dashboard owns it (a prepared change's scratch clone) and deletes it once the change is applied or rejected.

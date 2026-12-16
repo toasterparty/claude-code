@@ -1,14 +1,11 @@
 #!/usr/bin/env bash
 # Creates whichever parts of the <repo>/.agent/ layout are missing - the dir, its .gitignore holding
-# the single line *, and the four layout dirs - and prints "created <path>" for each. An existing
-# .gitignore is left as it is. Never writes inside inbox/: it only creates the empty dir. The report
-# drafts dir is not among them, since agent-dashboard creates it with the first draft.
-# Agents run this instead of their own mkdir because the Edit(**/.agent/inbox/**) deny also blocks a
-# shell command naming inbox/ as its target, while a mkdir inside a script passes.
+# the single line *, and the three layout dirs - and prints "created <path>" for each. An existing
+# .gitignore is left as it is.
 set -euo pipefail
 shopt -s nullglob
 
-LAYOUT_DIRS=(inbox outbox scripts doc)
+LAYOUT_DIRS=(doc scripts scratch)
 
 usage() {
     echo "Usage: $0 --repo <path>" >&2

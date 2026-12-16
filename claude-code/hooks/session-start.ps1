@@ -4,16 +4,16 @@
 # With --context-part N it does neither, and instead loads part N of the session context. That is the
 # project memory in <repo>/.agent/AGENTS.md, which Claude Code itself loads only once a file under
 # .agent/ is read, then the doc index in <repo>/.agent/doc/index.md, which sessions skipped when told
-# to read it, then the governance docs in <repo>/doc/maintainer/governance.md and
-# <repo>/.agent/governance.md, which practices/governance.md makes mandatory reading, then the
-# effective levels `agent-dashboard governance` prints where the dashboard answers, then the project
-# settings `agent-dashboard settings` prints where any is set, and last, in a main session only, the
-# guidance files the repo's paths trigger in guidance-triggers.tsv, so guidance-gate need not deny the
-# session's first triggering call. The root AGENTS.md loads natively through pluginConfigs in
-# settings.json, so printing it here would load it twice. Claude Code shows the model only a preview
-# of one hook run's context beyond $HookContextMaxChars, so settings.json runs this hook once per
-# part. The repo's own sections lead, so a repo that overfills every part loses guidance, which
-# guidance-gate still gives, before them.
+# to read it, then the tracked governance doc in <repo>/doc/maintainer/governance.md, which
+# practices/governance.md makes mandatory reading, then the user's personal governance, from
+# `agent-dashboard governance` in a project on the dashboard and from <repo>/.agent/governance.md
+# elsewhere, then the project settings `agent-dashboard settings` prints where any is set, and last,
+# in a main session only, the guidance files the repo's paths trigger in guidance-triggers.tsv, so
+# guidance-gate need not deny the session's first triggering call. The root AGENTS.md loads natively
+# through pluginConfigs in settings.json, so printing it here would load it twice. Claude Code shows
+# the model only a preview of one hook run's context beyond $HookContextMaxChars, so settings.json
+# runs this hook once per part. The repo's own sections lead, so a repo that overfills every part
+# loses guidance, which guidance-gate still gives, before them.
 #
 # Every change here is mirrored in session-start.sh, and test/session-start-cases.tsv must pass on both.
 param(
@@ -33,11 +33,17 @@ $FetchTimeoutS = 3
 $ShortShaLen = 7
 $GovernanceLabel = 'governance doc: agent authority in each domain, as practices/governance.md describes'
 $PersonalGovernanceLabel = "personal governance doc: each row replaces the governance doc's row for the same domain"
-$EffectiveGovernanceLabel = "effective governance levels: the level each domain holds in this project with the account's defaults, which binds where the docs differ. This project is on the agent-dashboard: read practices/agenda.md before running a skill, asking a question, or reporting a task done"
+$EffectiveGovernanceLabel = "effective governance: the user's personal doc where they keep one, each of whose rows replaces the governance doc's row for the same domain, then the level each domain holds in this project with the account's defaults, which binds where the docs differ. This project is on the agent-dashboard: read practices/agenda.md before running a skill, asking a question, or reporting a task done"
+$UnreadGovernanceLine = 'The personal governance could not be read. Hold every domain at Supervised or lower until "agent-dashboard governance" answers.'
 $ProjectSettingsLabel = 'project settings: the validation to run before reporting done, the references to know, and the build and host limits to keep'
 $DocIndexLabel = 'doc index: read each doc when its line says a task needs it'
 $TriggerTable = Join-Path $PSScriptRoot 'guidance-triggers.tsv'
 $GuidanceLabel = 'guidance file: rules for work on the paths that trigger it in hooks/guidance-triggers.tsv'
+
+# What agent-dashboard exits with outside every project, and what Invoke-Dashboard returns where the
+# command is not installed.
+$ExitNotAProject = 4
+$ExitNoCommand = 127
 
 # A longer context reaches the model as a preview while the transcript keeps the whole text, where
 # guidance-gate would count the rest as read.
@@ -74,11 +80,9 @@ function Get-FileSection($path, $label) {
     "Contents of $path ($label):`n`n$content"
 }
 
-# Returns what `agent-dashboard <subcommand>` prints in the repo root as a context section, or nothing
-# where the command is missing or fails (the dashboard unreachable, the project not added) or prints
-# nothing, which leaves the docs alone.
-function Get-CommandSection($root, $subcommand, $label) {
-    if (-not (Get-Command agent-dashboard -ErrorAction SilentlyContinue)) { return }
+# Returns what `agent-dashboard <subcommand>` prints in the repo root, and its exit code.
+function Invoke-Dashboard($root, $subcommand) {
+    if (-not (Get-Command agent-dashboard -ErrorAction SilentlyContinue)) { return @{ Exit = $ExitNoCommand; Output = '' } }
     $output = $null
     $global:LASTEXITCODE = 0
     Push-Location -LiteralPath $root
@@ -87,10 +91,32 @@ function Get-CommandSection($root, $subcommand, $label) {
         $ErrorActionPreference = 'Continue'
         $output = (agent-dashboard $subcommand 2>$null) -join "`n"
     }
-    catch { return }
+    catch { return @{ Exit = 1; Output = '' } }
     finally { Pop-Location }
-    if ($global:LASTEXITCODE -ne 0 -or -not $output) { return }
+    @{ Exit = $global:LASTEXITCODE; Output = $output }
+}
+
+function Format-CommandSection($subcommand, $label, $output) {
+    if (-not $output) { return }
     "Output of agent-dashboard $subcommand ($label):`n`n$output"
+}
+
+# Returns the user's personal governance. A doc on disk counts only where no dashboard holds the
+# project, since an agent could have written it. A failure that leaves the personal doc unknown
+# leaves unknown what the user withheld, so it caps every domain.
+function Get-PersonalGovernanceSection($root) {
+    $reply = Invoke-Dashboard $root governance
+    if ($reply.Exit -eq 0) { return Format-CommandSection governance $EffectiveGovernanceLabel $reply.Output }
+    if ($reply.Exit -in $ExitNotAProject, $ExitNoCommand) {
+        return Get-FileSection (Join-Path $root '.agent/governance.md') $PersonalGovernanceLabel
+    }
+    $UnreadGovernanceLine
+}
+
+function Get-SettingsSection($root) {
+    $reply = Invoke-Dashboard $root settings
+    if ($reply.Exit -ne 0) { return }
+    Format-CommandSection settings $ProjectSettingsLabel $reply.Output
 }
 
 # Returns a section, a header line ending in a colon, a blank line, and a body. A section of
@@ -139,9 +165,8 @@ function Get-OwnSections($root) {
         Get-FileSection (Join-Path $root '.agent/AGENTS.md') 'project memory'
         Get-FileSection (Join-Path $root '.agent/doc/index.md') $DocIndexLabel
         Get-FileSection (Join-Path $root 'doc/maintainer/governance.md') $GovernanceLabel
-        Get-FileSection (Join-Path $root '.agent/governance.md') $PersonalGovernanceLabel
-        Get-CommandSection $root governance $EffectiveGovernanceLabel
-        Get-CommandSection $root settings $ProjectSettingsLabel
+        Get-PersonalGovernanceSection $root
+        Get-SettingsSection $root
     )
     foreach ($section in $sections) { Get-SectionChunks $section }
 }

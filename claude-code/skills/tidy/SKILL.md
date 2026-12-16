@@ -1,6 +1,6 @@
 ---
 name: tidy
-description: Tidy the current repository's .agent/ directory into the standard inbox/outbox/scripts/doc layout - scaffold the dirs, migrate legacy ones including the old .claude/ layout and CLAUDE.md project memory, archive finished work, purge regenerable junk, repair the indexes, and point the tracked AGENTS.md at docs such as governance that other developers' agents must read.
+description: Tidy the current repository's .agent/ directory into the standard doc/scripts/scratch layout - scaffold the dirs, migrate legacy ones including the old .claude/ layout and CLAUDE.md project memory, archive finished docs, purge regenerable junk, repair the indexes, and point the tracked AGENTS.md at docs such as governance that other developers' agents must read.
 disable-model-invocation: true
 ---
 
@@ -9,26 +9,28 @@ Bring `<repo>/.agent/` into the layout `practices/agent-dir.md` defines, running
 Survey with one recursive listing carrying sizes and dates, and open a file only when its name, size, and location leave its fate open. Batch moves and deletes into as few shell calls as possible rather than one tool call per file.
 
 ## Scope
-Touch only the four layout dirs under `.agent/` and its `git/` scratch dir, the decisions and items steps 2 and 3 add through `agent-dashboard`, the project instruction files, and the legacy locations step 2 names. Never edit, move, or delete a file under `inbox/`, finished or not, because archiving the inbox is the user's. Leave `reports/` alone: it holds the drafts of runs that may still be going.
+Touch only `doc/`, `scripts/`, `scratch/`, and `git/` under `.agent/`, the decisions and items steps 2 and 3 add through `agent-dashboard`, the project instruction files, and the legacy locations step 2 names. In a project on the agent-dashboard, leave `scratch/` and `git/` alone too, since the dashboard's runner expires them. Leave `inbox/`, `outbox/`, and `reports/` alone wherever they exist: the runner takes in the first two, the third holds reports still being written, and off the dashboard all three are the user's to keep.
 
 ## 1. Create the layout
-Run `bash practices/agent-dir/ensure-layout.sh --repo <repo>`. It creates whichever of `.agent/`, its `.gitignore`, and the four layout dirs (`inbox/`, `outbox/`, `scripts/`, `doc/`) are missing. Never create them with your own `mkdir`: the deny rule that keeps agents out of `inbox/` also blocks any shell command that names `inbox/` as its target, while the script's `mkdir` passes. Keep the dirs even when empty. Subdirectories, `_archive/` and `scripts/data/` included, appear only on first use.
+Run `bash practices/agent-dir/ensure-layout.sh --repo <repo>`. It creates whichever of `.agent/`, its `.gitignore`, `doc/`, `scripts/`, and `scratch/` are missing. Every other directory appears only on first use.
 
 ## 2. Migrate legacy layouts
-Where the survey finds a legacy location, read `migrate.md` beside this file and migrate as it describes. The legacy locations are `<repo>/.claude/{inbox,outbox,scripts,doc}/`, `plans/`, `reference/`, `agent/`, `scripts/data/tidy-claude/`, a `CLAUDE.md` at the repo root, in `.agent/`, or in `.claude/`, and skill reports under `outbox/` written before `practices/reports.md`. Otherwise skip this step.
+Where the survey finds a legacy location, read `migrate.md` beside this file and migrate as it describes. The legacy locations are `.agent/tmp/`, `<repo>/.claude/{inbox,outbox,scripts,doc}/`, `plans/`, `reference/`, `agent/`, `scripts/data/tidy-claude/`, and a `CLAUDE.md` at the repo root, in `.agent/`, or in `.claude/`. Otherwise skip this step.
 
 ## 3. Raise what is unclear
-A file is archived once its work is finished. Ambiguous means neither the file, the repo, nor git history settles that: a plan with unchecked boxes, a report on an unmerged branch, a script whose target still exists. Never archive or delete on a guess: an ambiguous file stays where it is.
+A file is archived once its work is finished. Ambiguous means neither the file, the repo, the agenda, nor git history settles that: a plan with unchecked boxes, research no decision cites, a script whose target still exists. Never archive or delete on a guess: an ambiguous file stays where it is.
 
 Collect the ambiguous files during the survey and, once step 9 is done, raise them as one veto list, as `Veto lists` in `practices/dashboard.md` describes: one option per file or related group, proposing to archive it, with what makes its work look finished and what leaves that open. The root-file proposals of step 2 and step 9 join the same list. Leave out every path `.agent/scripts/data/tidy/kept.txt` lists, because the user already chose to keep it. Add the work item that applies what the user leaves unvetoed and appends each vetoed path to that file, one a line, blocked by the list. Ask nothing in chat: the user answers the list on the dashboard when they choose, so no answer holds up the pass. In a project with no dashboard, where `agent-dashboard` is missing or exits 4, list these proposals in the closing report instead and apply none, as `migrate.md` does for its own open questions.
 
 ## 4. Purge and archive
-Delete regenerable artifacts outright: caches, `__pycache__`, virtualenvs, build outputs, logs, re-downloadable binaries, and every clone under `git/` except the persistent ones `practices/scratch-clones.md` describes and every `.agent/git/dashboard-*` clone, which the dashboard owns and deletes once its prepared change is applied or rejected. `scripts/data/` collects them fastest.
+- **Docs** - sort `doc/` as `practices/agent-dir.md` divides it. A plan, or research that feeds a decision, whose work is still open belongs in `doc/work/`: move it there and repoint the items that link it. For one whose work is finished, move what still holds into its subject's doc and archive the rest, as `Finished work leaves` there describes. In a dashboard project, `agent-dashboard findings` names the docs in `doc/work/` that serve no open item, and the files of an older `doc/_archive/` are archived too
+- **Scripts** - delete regenerable artifacts outright: caches, `__pycache__`, virtualenvs, build outputs, logs, and re-downloadable binaries. `scripts/data/` collects them fastest. Move a script whose one task is finished, with its data, into `scripts/_archive/`
+- **Scratch, off the dashboard only** - delete each entry directly in `scratch/`, whole, where nothing in it was modified in the last 7 days. Delete a clone in `git/` by the same test. A clone there, or an entry of `scratch/` that is a git repository with a remote, stays while it holds unapplied work, as `Lifetime` in `practices/scratch-clones.md` defines it
 
-Everything else keeps its bytes. Never delete non-regenerable data (captured baselines, recorded measurements, one-off datasets), whatever its size. Files tied to a resolved issue move into an `_archive/` inside their current directory, except in `inbox/`, which stays as it is.
+Outside `scratch/` and `git/`, never delete non-regenerable data (captured baselines, recorded measurements, one-off datasets), whatever its size.
 
 ## 5. Generalize
-Rewrite surviving scripts and docs so an agent on another task can use them: strip one-off paths, task-specific names, and hardcoded inputs in favor of arguments. Leave files that are already general unedited.
+Rewrite surviving scripts and docs so an agent on another task can use them: strip one-off paths, task-specific names, and hardcoded inputs in favor of arguments. Leave files that are already general unedited, and everything in `doc/work/`.
 
 Move stray data files out of `scripts/` into `scripts/data/<script-name>/` and repoint the scripts that read them.
 
@@ -36,7 +38,7 @@ Move stray data files out of `scripts/` into `scripts/data/<script-name>/` and r
 Read `mine.md` beside this file and script the work past sessions did by hand, as it describes.
 
 ## 6. Index
-Create or repair `scripts/index.md` and `doc/index.md` in the format `practices/agent-dir.md` gives. Add the step 5 scripts and drop lines whose file is gone.
+Create or repair `scripts/index.md` and `doc/index.md` in the format `practices/agent-dir.md` gives. Add the step 5 scripts and drop lines whose file is gone or is no longer indexed.
 
 ## 7. Ignore rules
 Make `.agent/.gitignore` the single line `*`.
@@ -54,4 +56,4 @@ Other developers' agents load only the repo's tracked instruction files, never t
 Add each missing line and leave the rest of the file as it is. Where the repo tracks neither file but has a governance doc, create nothing and put creating a root `AGENTS.md` with the governance line into step 3's veto list, because whether a repo tracks one is the user's call alone.
 
 ## Report
-Report in a couple of lines. Give the files moved, deleted, and generalized in counts. Name each new step 5 script, leaving when to use it to `scripts/index.md`, and each reference step 9 added. In a dashboard project, suggest `/triage` where `inbox/` holds an asset no triage report lists, found with `agent-dashboard report list --skill triage`.
+Report in a couple of lines. Give the files moved, archived, deleted, and generalized in counts. Name each new step 5 script, leaving when to use it to `scripts/index.md`, and each reference step 9 added. In a dashboard project, suggest `/triage` where `agent-dashboard inbox list` prints an entry.

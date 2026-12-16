@@ -3,8 +3,9 @@
 #
 # behind: deployed commit, commit main points at, 1 when the hook should update the config, else 0.
 # update: deployed commit, commit main points at, why the update failed (- when it succeeded), expected message.
-# context: files under the repo root (any of memory, index, governance, and personal, comma-separated),
-# expected own sections joined by a blank line, with agent-dashboard absent, <memory>, <index>,
+# context: the exit code of `agent-dashboard governance`, which prints `levels` whatever it exits with,
+# or 127 for no such command; files under the repo root (any of memory, index, governance, and personal,
+# comma-separated); then the expected own sections joined by a blank line, <memory>, <index>,
 # <governance>, and <personal> standing for each file's path, and \n for a newline.
 # guidance: the repo's paths, comma-separated, then the guidance files they trigger, comma-separated in
 # load order, both read against the deployed claude-code/hooks/guidance-triggers.tsv.
@@ -30,24 +31,36 @@ update	0123456789abcdef0123456789abcdef01234567	fedcba9876543210fedcba9876543210
 update	0123456789abcdef0123456789abcdef01234567	fedcba9876543210fedcba9876543210fedcba98	could not download x	claude-code config deployed from 0123456, main is at fedcba9, update failed: could not download x
 
 # A repo with no file loads nothing
-context	-	-
+context	127	-	-
 
 # Project memory without a governance doc
-context	memory	Contents of <memory> (project memory):\n\nmemory
+context	127	memory	Contents of <memory> (project memory):\n\nmemory
 
 # A governance doc without project memory
-context	governance	Contents of <governance> (governance doc: agent authority in each domain, as practices/governance.md describes):\n\ngovernance
+context	127	governance	Contents of <governance> (governance doc: agent authority in each domain, as practices/governance.md describes):\n\ngovernance
 
 # Both load, project memory first
-context	memory,governance	Contents of <memory> (project memory):\n\nmemory\n\nContents of <governance> (governance doc: agent authority in each domain, as practices/governance.md describes):\n\ngovernance
+context	127	memory,governance	Contents of <memory> (project memory):\n\nmemory\n\nContents of <governance> (governance doc: agent authority in each domain, as practices/governance.md describes):\n\ngovernance
 
-# The personal governance doc alone, and after the tracked one it overrides
-context	personal	Contents of <personal> (personal governance doc: each row replaces the governance doc's row for the same domain):\n\npersonal
-context	governance,personal	Contents of <governance> (governance doc: agent authority in each domain, as practices/governance.md describes):\n\ngovernance\n\nContents of <personal> (personal governance doc: each row replaces the governance doc's row for the same domain):\n\npersonal
+# Outside the dashboard the personal governance doc loads from disk, after the tracked one it overrides,
+# whether the command is missing or the directory is in no project
+context	127	personal	Contents of <personal> (personal governance doc: each row replaces the governance doc's row for the same domain):\n\npersonal
+context	4	governance,personal	Contents of <governance> (governance doc: agent authority in each domain, as practices/governance.md describes):\n\ngovernance\n\nContents of <personal> (personal governance doc: each row replaces the governance doc's row for the same domain):\n\npersonal
+context	4	-	-
+
+# In a dashboard project the command's output takes its place, and a doc left on disk never loads
+context	0	governance,personal	Contents of <governance> (governance doc: agent authority in each domain, as practices/governance.md describes):\n\ngovernance\n\nOutput of agent-dashboard governance (effective governance: the user's personal doc where they keep one, each of whose rows replaces the governance doc's row for the same domain, then the level each domain holds in this project with the account's defaults, which binds where the docs differ. This project is on the agent-dashboard: read practices/agenda.md before running a skill, asking a question, or reporting a task done):\n\nlevels
+
+# An unreachable dashboard, a refusal, or a command too old to know the subcommand caps every domain,
+# and neither the failed command's output nor a doc left on disk loads
+context	3	governance,personal	Contents of <governance> (governance doc: agent authority in each domain, as practices/governance.md describes):\n\ngovernance\n\nThe personal governance could not be read. Hold every domain at Supervised or lower until "agent-dashboard governance" answers.
+context	3	-	The personal governance could not be read. Hold every domain at Supervised or lower until "agent-dashboard governance" answers.
+context	1	personal	The personal governance could not be read. Hold every domain at Supervised or lower until "agent-dashboard governance" answers.
+context	2	personal	The personal governance could not be read. Hold every domain at Supervised or lower until "agent-dashboard governance" answers.
 
 # The doc index alone, and between project memory and the governance docs
-context	index	Contents of <index> (doc index: read each doc when its line says a task needs it):\n\nindex
-context	memory,index,governance,personal	Contents of <memory> (project memory):\n\nmemory\n\nContents of <index> (doc index: read each doc when its line says a task needs it):\n\nindex\n\nContents of <governance> (governance doc: agent authority in each domain, as practices/governance.md describes):\n\ngovernance\n\nContents of <personal> (personal governance doc: each row replaces the governance doc's row for the same domain):\n\npersonal
+context	127	index	Contents of <index> (doc index: read each doc when its line says a task needs it):\n\nindex
+context	127	memory,index,governance,personal	Contents of <memory> (project memory):\n\nmemory\n\nContents of <index> (doc index: read each doc when its line says a task needs it):\n\nindex\n\nContents of <governance> (governance doc: agent authority in each domain, as practices/governance.md describes):\n\ngovernance\n\nContents of <personal> (personal governance doc: each row replaces the governance doc's row for the same domain):\n\npersonal
 
 # A repo's paths load what an edit of each would trigger, in table order, whatever the tool
 guidance	-	-
@@ -62,7 +75,7 @@ guidance	.agent	practices/agent-dir.md
 guidance	.agent/doc/notes.md	practices/agent-dir.md
 guidance	.agent/doc/notes.md,docs/design.md	languages/english.md,practices/agent-dir.md
 guidance	AGENTS.md	languages/english.md,practices/agent-dir.md
-guidance	.agent/reports/20261201a-next.md	languages/english.md,practices/agent-dir.md,practices/reports.md
+guidance	.agent/scratch/20261201a-next.md	languages/english.md,practices/agent-dir.md,practices/reports.md
 
 # A governance doc loads the practice that makes it binding
 guidance	doc/maintainer/governance.md	languages/english.md,practices/governance.md,practices/governance/template.md

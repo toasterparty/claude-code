@@ -3,10 +3,9 @@
 # claude-code/hooks/guidance-triggers.tsv. Blank lines and # lines are skipped. A missing third field
 # stands for a call with no path.
 
-# Markdown and everything the deliverable directory holds is prose
+# Markdown is prose
 languages/english.md	Write	/repo/docs/design.md
 languages/english.md	Edit	C:\Users\x\repo\README.md
-languages/english.md,practices/agent-dir.md	Write	/repo/.agent/outbox/data/table.csv
 languages/english.md	Edit	/repo/NOTES.MD
 -	Read	/repo/docs/design.md
 -	Write	/repo/notes.markdown
@@ -37,7 +36,8 @@ practices/agent-dir.md	Grep	/repo/.agent
 practices/agent-dir.md	Glob	C:\repo\.agent\doc
 languages/common.md,practices/testing.md,practices/failures.md,practices/debugging.md,languages/python.md,practices/agent-dir.md	Write	/repo/.agent/scripts/digest.py
 practices/agent-dir.md	Edit	/repo/.agent/doc/index.md
-languages/english.md,practices/agent-dir.md	Write	/repo/.agent/outbox/review.md
+languages/english.md,practices/agent-dir.md	Write	/repo/.agent/scratch/review.md
+practices/agent-dir.md	Write	/repo/.agent/scratch/table.csv
 -	Read	/repo/.agent/doc/index.md
 -	Grep	/repo/.agents
 -	Grep	/repo/not.agent/doc
@@ -53,10 +53,16 @@ languages/english.md	Write	/repo/docs/MY_AGENTS.md
 practices/agent-dir.md	Edit	/repo/.agent/doc/agenda.md
 -	Read	/repo/.agent/doc/agenda-log.md
 
-# Report drafts and scratch clones, on a read too
+# Reports and scratch clones, on a read too. A report is known by its name in scratch/, and by its
+# directory where an older agent-dashboard drafted it
+practices/reports.md	Read	/repo/.agent/scratch/20261201a-next.md
+practices/reports.md	Read	C:\repo\.agent\scratch\20261201ab-consult-agenda-ids.md
+languages/english.md,practices/agent-dir.md,practices/reports.md	Write	/repo/.agent/scratch/report-refine-2026-12-01.md
+-	Read	/repo/.agent/scratch/bug-report-2026-12-01.md
+-	Read	/repo/.agent/scratch/20261201a-next/notes.md
+-	Read	/repo/.agent/scratch/20261201-notes.md
 practices/reports.md	Read	/repo/.agent/reports/20261201a-next.md
 practices/agent-dir.md,practices/reports.md	Glob	/repo/.agent/reports
-languages/english.md,practices/agent-dir.md,practices/reports.md	Write	/repo/.agent/reports/20261201a-next.md
 practices/scratch-clones.md	Read	/repo/.agent/git/upstream/src/main.c
 practices/agent-dir.md,practices/scratch-clones.md	Grep	/repo/.agent/git/upstream
 -	Read	/repo/.agent/gitignore

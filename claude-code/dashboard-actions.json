@@ -124,14 +124,6 @@
       "prompt": "/tidy"
     },
     {
-      "id": "consult-agenda",
-      "label": "Consult me on the agenda",
-      "where": "project",
-      "when": "always",
-      "prompt": "/consult agenda",
-      "access": "read"
-    },
-    {
       "id": "verify-user-tasks",
       "label": "Verify",
       "where": "user_tasks",

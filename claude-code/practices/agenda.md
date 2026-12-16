@@ -21,6 +21,7 @@ Any number of sessions may record at once. A subagent records its own work as th
 
 A non-zero exit means the command did nothing, and its error text says what to do:
 - `1` or `2` - the request was refused, or its arguments are malformed. Fix it and run it again
+- `2` with `unrecognized subcommand`, for a subcommand these files name - this host's `agent-dashboard` is too old to know it. Tell the user to run `! agent-dashboard update`, carry on with the subcommands it does know, and leave a deliverable in `.agent/outbox/`, or `.agent/outbox/<goal's slug>/`, which a build that old still copies to the dashboard
 - `3` - the dashboard is unreachable. Say so in your final message and stop, since no record of the work can be kept
 - `4` - the directory is in no dashboard project, so this file does not apply and skills run as they are written. Only the user adds a project, by running `agent-dashboard add [<name>]` in its root: never run it yourself. Where the task needed the agenda, tell them so
 
@@ -29,7 +30,7 @@ A dashboard session, one the dashboard started, runs with its goal set, and comm
 ## What to record
 Open work includes design not yet created, functionality not yet implemented, questions not yet researched, decisions not yet made, verification not yet done, plans not yet executed, incomplete plans not yet `/consult`ed, feature-complete code not yet `/refine`d, data not yet gathered, releases not yet made, and tasks outside the project's scope or an agent's reach, for the user to carry out.
 
-A change only the user can settle, one that is controversial or whose details the user contested or showed interest in, is never a work item, because nothing in a work item makes the user settle it. Already made, it is a call. Not yet made, it is a decision, and several are one veto list. Routine changes get neither.
+A change only the user can settle, one that is controversial or whose details the user contested or showed interest in, is never a work item, because nothing in a work item makes the user settle it. Already made, it is a call. Not yet made, it is a decision, and several small ones are one veto list. Routine changes get neither.
 
 Skip work that is minor and cannot be forgotten, especially when something else already forces it, such as a check that gates a merge or a step the running plan lists. Never add an item for committing or pushing a session's own diff, because the user owns both.
 
@@ -53,7 +54,7 @@ agent-dashboard item add --headline "<one line>" [--goal G3|none] [--kind work|r
 It prints `added #57 to G3`. Insert the item where its priority puts it, since the order decides what the next session works on.
 - `--headline` - at most 100 characters, as are goal titles and the text of calls. The command refuses a longer one, so move the rest into a `--sub`
 - `--sub` - one sub-bullet. A value that starts with spaces and `- ` nests one level deeper
-- `--ref` - an `http(s)` URL, a report name, or a path under `.agent/` written without that prefix, with an optional `#anchor`, as `--ref "design=doc/hud-blending.md#pause-screen"`. Never an `inbox/` asset. An item, decision, or call about a pull request carries its URL, as `--ref "PR 188=https://github.com/<owner>/<repo>/pull/188"`. The user: "A decision like this should include a hyperlink to the PR". One about a deliverable in `outbox/` references it the same way. One built on the user's own words links the doc that quotes them rather than paraphrasing
+- `--ref` - an `http(s)` URL, a report name, or a path under `.agent/` written without that prefix, with an optional `#anchor`, as `--ref "design=doc/hud-blending.md#pause-screen"`. Never an inbox entry. An item, decision, or call about a pull request carries its URL, as `--ref "PR 188=https://github.com/<owner>/<repo>/pull/188"`. The user: "A decision like this should include a hyperlink to the PR". One about a deliverable references the path `outbox add` printed, as `--ref "PR body=outbox/phase-1/pr.md"`. One built on the user's own words links the doc that quotes them rather than paraphrasing
 - `--step` - one step of a user task, in order. A user task states what the user does as steps, not sub-bullets
 - `--report` - the report of the run that opened the item. `--untested` with it marks work that run left untested
 
@@ -75,7 +76,7 @@ Every blocker is an item, so blocked work always waits on someone. Never write a
 Set a dependency on the blocked item only. The server clears a blocker once it closes. `item edit <id>` changes any of these later, as its `--help` lists: `--add-blocked-by 13` adds a blocker, `--blocked-by` replaces them all, and `--kind` retypes an item, to `decision` with `--question`.
 
 ## Decisions
-Where the user is at the keyboard, put a non-trivial decision, as `practices/decisions.md` defines one, through `/consult` in chat. Raise every other decision on the dashboard, a non-trivial one included where nobody is at the keyboard, carrying in its question the context a `/consult` would give it. Never put one in both places. Ask in chat only in a true conversation, one where each answer can shape the next question, such as the interview of `/consult` or the walkthrough of a guided `/refine`, or in a one-line question such as "Deploy it now?". The user: "Preflight questionnaire goes against the design direction of the dashboard. Avoid writing a question for both chat and dashboard. A dashboarded project should only need chat questions for a true conversation".
+Where the user is at the keyboard, put a non-trivial decision, as `practices/decisions.md` defines one, through `/consult` in chat. Raise every other decision on the dashboard, a non-trivial one included where nobody is at the keyboard, carrying in its question the context a `/consult` would give it. Never put one in both places. Ask in chat only in a true conversation, one where each answer can shape the next question, such as the interview of `/consult`, the rounds of `/groom` at a terminal, or the walkthrough of a guided `/refine`, or in a one-line question such as "Deploy it now?". The user: "Preflight questionnaire goes against the design direction of the dashboard. Avoid writing a question for both chat and dashboard. A dashboarded project should only need chat questions for a true conversation".
 
 A dashboard session never waits on the user, who is not at its terminal and reads its final message on the session's page. A skill that interviews by design, such as `/consult`, still ends its turn on its questionnaire, which the page shows as a form, and the answer resumes the session. The readiness question of `/orchestrate`'s pre-flight ends the turn the same way. Every other question is raised, and the session carries on with other work or ends.
 
@@ -137,14 +138,17 @@ agent-dashboard item drop <id> --evidence "<reason>" [--report <name>]
 
 Name a report in the evidence by its file name. To narrow an item instead of closing it, use `item edit <id>` with `--headline`, `--sub` (replacing every sub-bullet), `--add-sub`, or `--clear-subs`, and the same forms for `--ref` and `--step`. Where it is partly done, add a status entry as well.
 
+Either command names each doc in `doc/work/` that no open item links any more. Move what still holds into its subject's doc, then archive it as `Working files` describes.
+
 ## Working files
-- `outbox/` - a goal's files go in `outbox/<slug>/`, whose slug `agent-dashboard goal show` prints and a dashboard session's brief names. Files directly in `outbox/` belong to no goal. Never rename a goal's folder by hand: `agent-dashboard goal slug` renames it with the slug
-- `inbox/` - also holds the notes, files, and links the user submits from the dashboard, and the notes other projects send, each an entry `agent-dashboard inbox list` names. The entry's state decides its file's folder: `inbox/` is untriaged, `inbox/triaged/` is triaged, which the work they raised may still need, and `inbox/archived/` is archived by the user, kept for audits. The runner moves the files
-- `reports/` - report drafts only, each created by `agent-dashboard report start` and deleted by its submit
-- The runner copies `doc/`, `scripts/`, and `outbox/` to the server after each turn, so the user reads them on the dashboard's pages
+The dashboard holds the user's inbox, the deliverables handed to them, and the archived docs. `.agent/` holds the rest, as `practices/agent-dir.md` describes.
+- **Inbox** - the notes, files, and links the user submits, and the notes other projects send. `agent-dashboard inbox list` prints the untriaged ones, as `E341 note, submitted 2026-12-15, goal G1 Phase 1: <headline>`, and `--all` adds the triaged and archived. `inbox show E341` prints one that is text. `inbox get E342...` writes the files of others, such as an image, to `.agent/scratch/` and prints their paths, for `Read`. A file dropped in `.agent/inbox/` becomes an entry within the hour
+- **Outbox** - `agent-dashboard outbox add <path>... [--goal G3|none]` hands over a deliverable, as `Deliverables` in `practices/agent-dir.md` defines one: a file, or a folder with its tree. It prints the path it took, as `added outbox/phase-1/pr.md`, in the folder of the session's goal unless `--goal` names another. Adding the same name again replaces the file. To replace a folder, run `outbox remove <path>` first, since adding keeps the files the new one lacks. `outbox list` prints what is there, and `outbox get <path>...` writes it to `.agent/scratch/`
+- **Docs** - `agent-dashboard doc archive <path>...` moves a finished doc under `.agent/doc/` to the server, where the links to it keep working. `doc list --archived [--grep <text>]` finds one, and `doc show <path>` prints it. `doc restore <path>` writes an archived one back to `.agent/doc/`, where nothing may be at its path, and counts it as live again
+- **What the user can open** - `doc/` and `scripts/` are copied to the dashboard after each turn. `scratch/` and `git/` never are, so a path there tells a reader of the dashboard nothing
 
 ## Inbox independence
-The user may delete anything in `inbox/` at any time, so no item names, links, or depends on an `inbox/` asset. Triaging one means carrying every action it implies into items that stand alone, with a copy or distillation under `.agent/doc/` linked where the detail runs longer. A plan not yet executed is copied whole, since the executing session must read all of it. Never wait on the user to delete an asset, and never delete or archive one yourself unless the user names it in a request.
+No item names, links, or depends on an inbox entry, because an item has to stand alone for the session that takes it. Triaging an entry means carrying every action it implies into items, with a distillation in a doc under `.agent/doc/` linked where the detail runs longer. A plan not yet executed is copied whole into `doc/work/`, since the executing session must read all of it. Archiving an entry is the user's.
 
 ## Chat reports
 The user: "Don't mention agenda updates in chat unless I mention them explicitly". So a reply, a task's closing reply and a skill's close included, gives agenda counts, or names the items a session added, closed, or changed, only where the user's message mentions the agenda, its items, or the dashboard. Otherwise describe the work done, and what is left of it, by what it changes in the project. Where the user's message does mention them, give counts by kind, as in "Resolved 3 items and added 2. 12 decisions and 2 user tasks wait on you.", without item IDs mid-sentence.

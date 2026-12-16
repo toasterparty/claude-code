@@ -11,6 +11,19 @@ FIXTURE_DIR="$(mktemp -d)"
 trap 'rm -rf "$FIXTURE_DIR"' EXIT
 mkdir -p "$FIXTURE_DIR/empty-bin"
 
+# Makes an agent-dashboard whose governance subcommand prints `levels` and exits with a code, as does
+# every other subcommand with no output, and prints the directory holding it.
+build_dashboard_stub() {
+    local exit_code="$1" bin="$FIXTURE_DIR/exit-$1-bin"
+    mkdir -p "$bin"
+    printf '#!/usr/bin/env bash\n[[ $1 != governance ]] || echo levels\nexit %s\n' "$exit_code" > "$bin/agent-dashboard"
+    chmod +x "$bin/agent-dashboard"
+    printf '%s' "$bin"
+}
+
+# The fixtures are in no dashboard project, whatever the host's own dashboard answers.
+PATH="$(build_dashboard_stub 4):$PATH"
+
 total=0
 failed=0
 
@@ -66,16 +79,17 @@ build_context_fixture() {
 }
 
 check_context_case() {
-    local files expected root
-    IFS=$'\t' read -r files expected <<< "$1"
+    local exit_code files expected root path="$FIXTURE_DIR/empty-bin"
+    IFS=$'\t' read -r exit_code files expected <<< "$1"
     root="$(build_context_fixture "$files")"
+    [[ $exit_code == 127 ]] || path="$(build_dashboard_stub "$exit_code"):$PATH"
     expected="$(dash_to_empty "$expected")"
     expected="${expected//'\n'/$'\n'}"
     expected="${expected//'<memory>'/$root/.agent/AGENTS.md}"
     expected="${expected//'<index>'/$root/.agent/doc/index.md}"
     expected="${expected//'<governance>'/$root/doc/maintainer/governance.md}"
     expected="${expected//'<personal>'/$root/.agent/governance.md}"
-    check "$expected" "$(PATH="$FIXTURE_DIR/empty-bin" fetch_own_sections "$root" | join_sections)" "context files=$files"
+    check "$expected" "$(PATH="$path" fetch_own_sections "$root" | join_sections)" "context exit=$exit_code files=$files"
 }
 
 # Joins the NUL-terminated sections on stdin with a blank line.
@@ -210,18 +224,14 @@ context="$(run_context_part "{\"source\":\"clear\",\"cwd\":\"$accented_repo/sub\
 check 1 "$(starts_with_section "$context" "Contents of $accented_repo/.agent/AGENTS.md (project memory):"$'\n\n'"memory caf"$'\xc3\xa9')" \
     'a subdirectory of a non-ASCII repo loads the root project memory end to end'
 
-# The effective governance table follows the docs where `agent-dashboard governance` prints one,
-# run from the repo root, and nothing else changes where the command is missing or fails.
+# The dashboard's governance comes whole from `agent-dashboard governance`, run in the repo root.
 stub_bin="$FIXTURE_DIR/stub-bin"
-mkdir -p "$stub_bin" "$FIXTURE_DIR/empty-bin"
+mkdir -p "$stub_bin"
 printf '#!/usr/bin/env bash\n[[ $1 == governance ]] || exit 2\nprintf "| Domain | Level | Set by |\\n| %%s |\\n" "$(basename "$PWD")"\n' \
     > "$stub_bin/agent-dashboard"
 chmod +x "$stub_bin/agent-dashboard"
 check "Output of agent-dashboard governance ($EFFECTIVE_GOVERNANCE_LABEL):"$'\n\n'"| Domain | Level | Set by |"$'\n'"| plain |" \
-    "$(PATH="$stub_bin:$PATH" fetch_command_section "$plain" governance "$EFFECTIVE_GOVERNANCE_LABEL")" 'the governance table is labeled and read from the repo root'
-check '' "$(PATH="$FIXTURE_DIR/empty-bin" fetch_command_section "$plain" governance "$EFFECTIVE_GOVERNANCE_LABEL")" 'no agent-dashboard command adds no table'
-printf '#!/usr/bin/env bash\necho "error: unreachable" >&2\nexit 1\n' > "$stub_bin/agent-dashboard"
-check '' "$(PATH="$stub_bin:$PATH" fetch_command_section "$plain" governance "$EFFECTIVE_GOVERNANCE_LABEL")" 'a failing agent-dashboard command adds no table'
+    "$(PATH="$stub_bin:$PATH" fetch_personal_governance_section "$plain")" 'the governance table is labeled and read from the repo root'
 
 # The project settings follow the governance table end to end where `agent-dashboard settings`
 # prints any, and add nothing where it prints nothing, as for a project with neither copy.
@@ -299,12 +309,12 @@ subagent_request="{\"source\":\"compact\",\"cwd\":\"$ordered\",\"agent_id\":\"a1
 oversized=0
 subagent_context="$(PATH="$stub_bin:$PATH" run_every_context_part "$subagent_request")" || oversized=1
 check 0 "$oversized" 'every part of a subagent with an oversized doc index stays under the cap'
-check '.agent/AGENTS.md,.agent/doc/index.md,doc/maintainer/governance.md,.agent/governance.md,agent-dashboard governance,.agent/doc/index.md,.agent/doc/index.md' \
+check '.agent/AGENTS.md,.agent/doc/index.md,doc/maintainer/governance.md,agent-dashboard governance,.agent/doc/index.md,.agent/doc/index.md' \
     "$(list_loaded_sections "$subagent_context" "$ordered" | paste -sd, -)" 'a subagent loads its repo own sections, in order within each part'
 oversized=0
 main_context="$(PATH="$stub_bin:$PATH" run_every_context_part "$main_request")" || oversized=1
 check 0 "$oversized" 'every part of a main session with an oversized doc index stays under the cap'
-check '.agent/AGENTS.md,.agent/doc/index.md,.agent/doc/index.md,.agent/doc/index.md,.agent/governance.md,agent-dashboard governance,doc/maintainer/governance.md,languages/bash.md,languages/common.md,practices/agent-dir.md,practices/debugging.md,practices/failures.md,practices/testing.md' \
+check '.agent/AGENTS.md,.agent/doc/index.md,.agent/doc/index.md,.agent/doc/index.md,agent-dashboard governance,doc/maintainer/governance.md,languages/bash.md,languages/common.md,practices/agent-dir.md,practices/debugging.md,practices/failures.md,practices/testing.md' \
     "$(list_loaded_sections "$main_context" "$ordered" | list_sorted)" 'a main session loads its own sections and guidance, each once'
 leads=1
 for part in "${configured_parts[@]}"; do

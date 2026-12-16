@@ -1,7 +1,7 @@
 ---
 name: triage
-description: Turn a subject, by default the contents of .agent/inbox/, into prioritized agenda items covering all the outstanding work it implies, explicitly or implicitly, through research, raising as decisions what research cannot settle, without judging any design or solution.
-argument-hint: "[subject]"
+description: Turn a subject, by default the untriaged entries of the dashboard's inbox, into prioritized agenda items covering all the outstanding work it implies, explicitly or implicitly, through research, raising as decisions what research cannot settle, without judging any design or solution.
+argument-hint: "[subject, or the inbox entries E341, E342]"
 disable-model-invocation: true
 ---
 
@@ -12,9 +12,11 @@ Triage turns a subject into ranked agenda items that cover all the outstanding w
 Read `practices/agenda.md` first. The run always updates the agenda, through `agent-dashboard`, and never asks whether to. It changes nothing outside `.agent/`, so the dashboard can run it as a read-only session beside others. It asks nothing in chat: the user answers its decisions on the dashboard when they choose, so no answer holds up the run.
 
 ## 1. Subject
-The argument is the subject: anything that implies work for this project, such as information reachable only through an MCP tool, a newly opened ticket, new failing tests, an investigation report like a risk analysis, a peer's comment, an area of concern, or a recent code change with functional implications. Without an argument, the subject is the inbox: the untriaged entries `agent-dashboard inbox list` names, each a file in `.agent/inbox/` the user submitted from the dashboard or dropped there by hand, each asset or group of related assets triaged in turn. `agent-dashboard inbox list --all` adds the entries triaged or archived before.
+The argument is the subject: anything that implies work for this project, such as information reachable only through an MCP tool, a newly opened ticket, new failing tests, an investigation report like a risk analysis, a peer's comment, an area of concern, or a recent code change with functional implications. Without an argument, the subject is the inbox: every untriaged entry `agent-dashboard inbox list` prints, each entry or group of related entries triaged in turn. An argument may also name entries, as `the inbox entries E341, E342`, which are then the subject, whatever their state.
 
-Start the report, as `Run steps` in `practices/dashboard.md` describes, with `--skill triage`, and a `--subject` slug for a named subject but none for the inbox. The report is how a later run tells what was triaged, which the agenda cannot show, since no item may name an inbox asset. For the inbox, the dashboard keeps that state too: it offers to triage the inbox while any entry is untriaged, until the close marks each one triaged.
+Read each entry whole with `agent-dashboard inbox show E341`. Where it answers that an entry is not text, such as an image, write its file with `agent-dashboard inbox get E342` and `Read` the path printed. An entry marked too large for the server to hold has no bytes to read: raise what it holds as a question. Where this host's command is too old to know `inbox show`, as `The command` in `practices/agenda.md` describes, end the run there with no entry marked triaged.
+
+Start the report, as `Run steps` in `practices/dashboard.md` describes, with `--skill triage`, and a `--subject` slug for a named subject but none for the inbox. The report is how a later run tells which work each entry became, since no item may name an entry.
 
 Skip work that already looks triaged, because triaging it again duplicates items: an earlier triage report lists it, found with `agent-dashboard report list --skill triage` and read with `agent-dashboard report show <name>`, or its work is already on the agenda (`agent-dashboard items --all`), in the log (`agent-dashboard log --grep <text>`), or in a doc. Where the whole subject looks triaged, go straight to the close. A user who wants it triaged again says so in the invocation.
 
@@ -31,16 +33,16 @@ Once more research would not change the list, raise as a decision, as `Decisions
 Where nothing is left to raise, go straight to the close.
 
 ## 4. Close
-Close the run as `Closing a run` in `practices/dashboard.md` describes. It opens the items covering the work step 2 listed, beside the decisions step 3 raised, and closes none. Write each as `practices/agenda.md` directs, its inbox independence rule included: no item names an inbox asset, and detail too long for sub-bullets is distilled into a doc under `.agent/doc/` that the item links. Where the work is already an item, extend that item with `agent-dashboard item edit <id> --add-sub` rather than adding a second. Insert each item where the ranking puts it, with `--before` or `--after`. Once an inbox entry's items are in, or it is skipped as already triaged, mark it with `agent-dashboard inbox triaged <file name>...`, so the dashboard stops listing it as untriaged and its file moves to `inbox/triaged/`. The body after the front matter is, leaving out an empty section:
+Close the run as `Closing a run` in `practices/dashboard.md` describes. It opens the items covering the work step 2 listed, beside the decisions step 3 raised, and closes none. Write each as `practices/agenda.md` directs, its `Inbox independence` rule included: no item names an inbox entry, and detail too long for sub-bullets is distilled into a doc under `.agent/doc/` that the item links. Where the work is already an item, extend that item with `agent-dashboard item edit <id> --add-sub` rather than adding a second. Insert each item where the ranking puts it, with `--before` or `--after`. Once an inbox entry's items are in, or it is skipped as already triaged, mark it with `agent-dashboard inbox triaged E341...`, so the dashboard stops offering to triage it. The body after the front matter is, leaving out an empty section:
 
 ```
 # Triage <subject, or inbox>
 
 ## Triaged
-- `<asset>` or <subject> - opened #<id>, #<id>; extended #<id>
-- `<asset>` - skipped, already triaged: <where its work lives>
+- E<id> <headline>, or <subject> - opened #<id>, #<id>; extended #<id>
+- E<id> <headline> - skipped, already triaged: <where its work lives>
 ```
 
 Record each call, as `Calls` in `practices/agenda.md` defines one, with `agent-dashboard call add --report <this run's report>` the moment it is made. A placement step 3 leaves to you is routine or uncontestable, so it gets no call.
 
-Then report in a line or two what the run triaged and the work it found, in words, mentioning the agenda only as `Chat reports` in `practices/agenda.md` allows, with one short line per call listed under `Decided without asking` and per uncontestable choice, and nothing the user already saw this run. Take any step that finishes the triage itself, such as hand-checking its misses, before that, rather than offering it. Offer nothing past triage, such as implementing the items or deleting the inbox assets: the items wait in the queue for the sessions the user dispatches, and every inbox asset stays in place, as `Inbox independence` in `practices/agenda.md` describes.
+Then report in a line or two what the run triaged and the work it found, in words, mentioning the agenda only as `Chat reports` in `practices/agenda.md` allows, with one short line per call listed under `Decided without asking` and per uncontestable choice, and nothing the user already saw this run. Take any step that finishes the triage itself, such as hand-checking its misses, before that, rather than offering it. Offer nothing past triage, such as implementing the items: they wait in the queue for the sessions the user dispatches.

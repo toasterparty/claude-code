@@ -6,7 +6,7 @@ Write one comment per serious finding, one that could cause harm or is costly to
 - **Format for reading** - use markdown such as a list, a code block, or bold where it helps, and plain prose where it does not.
 - **List the rest** - below the comments, under `Not posted`, give each smaller finding one line, for the user to promote to a comment.
 
-The comments go to `.agent/outbox/review-<subject>-<YYYY-MM-DD>.md`, for the user to read, each laid out as:
+Write the comments to `.agent/scratch/review-<subject>-<YYYY-MM-DD>.md` and hand the file over, as `Deliverables` in `practices/agent-dir.md` describes, each laid out as:
 
 ```
 `path/to/file.py:40-52`:
@@ -17,7 +17,7 @@ The comments go to `.agent/outbox/review-<subject>-<YYYY-MM-DD>.md`, for the use
 
 Where the pull request exists, end on one question: should the review approve, request changes, or only comment? Always get this from the user before submitting, and never pick it for them. A recommendation with its reason is welcome. GitHub accepts only a comment on the user's own pull request, so there say so, use `COMMENT`, and ask nothing.
 
-Once they answer, write the review as a `.json` file beside the comments: `event` set to `APPROVE`, `REQUEST_CHANGES`, or `COMMENT`, a one-line `body`, and `comments`, each with `path`, `line`, `start_line` for a range, `side` set to `RIGHT`, and a `body` that starts at the title. Then give the command that submits it:
+Once they answer, write the review as a `.json` file beside the comments in `.agent/scratch/`: `event` set to `APPROVE`, `REQUEST_CHANGES`, or `COMMENT`, a one-line `body`, and `comments`, each with `path`, `line`, `start_line` for a range, `side` set to `RIGHT`, and a `body` that starts at the title. Then give the command that submits it:
 
 ```
 ! gh api repos/<owner>/<repo>/pulls/<n>/reviews --input <absolute path>.json --jq .html_url

@@ -3,7 +3,7 @@ What only some sessions need in a project on the agent-dashboard. `practices/age
 
 ## Run steps
 A skill's plain-worded steps mean these here, in place of `Steps` in `practices/reports.md`. Pass `--report <name>` on every record a run makes, as it makes it, where the command takes it.
-- **Start the report** - before the run's first edit, with `agent-dashboard report start --skill <skill> [--subject <slug>] [--goal G3]`. It claims the next name, such as `20261120a-consult-agenda-ids`, writes the draft `.agent/reports/<name>.md` with the front matter it can supply, and prints the draft's path. A run over a diff or the whole agenda gets no `--subject`. `Read` the draft, add the fields of `Front matter` in `practices/reports.md` it left for the run, and complete it in one `Write`, unless the skill fills it as the run goes
+- **Start the report** - before the run's first edit, with `agent-dashboard report start --skill <skill> [--subject <slug>] [--goal G3]`. It claims the next name, such as `20261120a-consult-agenda-ids`, writes the draft `.agent/scratch/<name>.md` with the front matter it can supply, and prints the draft's path. A run over a diff or the whole agenda gets no `--subject`. `Read` the draft, add the fields of `Front matter` in `practices/reports.md` it left for the run, and complete it in one `Write`, unless the skill fills it as the run goes
 - **Record a call** - `call add`, as `Calls` in `practices/agenda.md` describes
 - **Raise a question** - `decision add`, as `Decisions` in `practices/agenda.md` describes, blocking the items that wait on it. It also says which questions still go in chat
 - **Leave work open** - `item add`. Work the run left untested takes `--untested`, one item per group that would be exercised together, stating what no check exercised and what would exercise it, a user task where only the user can
@@ -17,7 +17,7 @@ Close in this order, because the report names the items the run opened:
 2. Close the items the run settled with `item resolve` or `item drop`, each with `--report <name>`, its evidence naming the validation that passed.
 3. Where the run left a goal's done criteria met and nothing else in it open, ask the user to close it, as `Goals` below describes.
 4. Complete the draft in one `Write`, after the run's last edit.
-5. Submit it with `agent-dashboard report submit <name>`, which prints `submitted <name>.md: opened [14, 15] closed [9]`. The server fills `opened` and `closed`. A refused submit changes nothing and keeps the draft: fix the draft and submit again.
+5. Submit it with `agent-dashboard report submit <name>`, which prints `submitted <name>.md: opened [14, 15] closed [9]` and deletes the draft. The server fills `opened` and `closed`. A refused submit changes nothing and keeps the draft: fix the draft and submit again.
 
 A subagent closes its own run the same way and names the submitted report in its result. The chat close names the report, not a path or counts, and follows `Chat reports` in `practices/agenda.md`.
 
@@ -34,7 +34,7 @@ Whether a report's scope changed since is the `result` comparison in `practices/
 **Items** - before delegating an item, check that item alone, as `Reconciling` below describes.
 - An item blocked only by items the run will finish joins once they land, and one blocked by a decision joins once the answer lands. Any other blocked item stays out, with the items it blocks
 - Research goes first, since its answers may raise decisions the building would otherwise guess at. It runs read-only, as does the check of a user task marked `verifying`
-- A research item a decision waits on is answered by a subagent in the item's linked doc, or a new one under `.agent/doc/`, and you then raise the decision. Where that subagent runs a cheaper model than yours, its plan has it draft the question, as `Question drafting` below describes
+- A research item a decision waits on is answered by a subagent in the item's linked doc, or a new one under `.agent/doc/work/`, and you then raise the decision. Where that subagent runs a cheaper model than yours, its plan has it draft the question, as `Question drafting` below describes
 - Where only part of an item waits on a decision, narrow the item to what remains once the rest is done
 
 **Pre-flight** - read the items the objective covers too. `/consult` puts the non-trivial decisions in chat. Raise each plain one on the dashboard and block the items it holds, asking none of them in chat. An answer to a decision already open also goes in `decision answer`.
@@ -63,25 +63,14 @@ Then check whether the objective is ready. Count the open decisions and user tas
 ## /consult
 - **Report** - it serves later sessions, not the user: never mention it in chat, the close included, or in a question
 - **Read-only** - the dashboard runs a consult beside other read-only sessions, so what it settles reaches tracked files only through the items it adds
-- **Subject** - one that opens with a goal, as `G3 "Hook refactor"`, is that goal, from `goal show G3` and `items --goal G3`, and any text after the title is what to settle about it. Its objective is part of what the consult may settle: record the agreed text as `Goals` below describes. The subject `agenda`, which also joins the candidates offered, follows `The agenda as subject` below
+- **Subject** - one that opens with a goal, as `G3 "Hook refactor"`, is that goal, from `goal show G3` and `items --goal G3`, and any text after the title is what to settle about it. Its objective is part of what the consult may settle: record the agreed text as `Goals` below describes
 - **Research** - read earlier consult reports on the subject, from `report list --skill consult --grep <text>`. On conflict the newest wins
 - **Nobody to answer** - a session the dashboard started can be answered, by the form its page shows. Only a headless run it did not start raises its questions as decisions and stops
 - **Close** - raise each open question as a decision, its ID opening its line under `Open`. Add one work item for capturing the conclusions and one for implementing them. Close any item asking for this subject to be consulted, and, where the user says to implement now, the item opened for that
 - **Called by another skill** - submit the report with no item linked to it, and return each decision with the item ID it settles
 
-## The agenda as subject
-`/consult agenda` asks whether the agenda captures the project's open work, in an order and at a scope that let sessions working it from the top do what the user wants. Walk every item of every goal, from `agent-dashboard goals` and `agent-dashboard items --all`. The report has no subject. Research looks for these, and each finding becomes a question under step 3's rules:
-- **Gaps** - work probably needed that no item captures: open work a report's body names, a TODO left in a doc, code with heavy churn since the last refine report whose `scope` covered it, as `Earlier reports` above compares one, and work the code, docs, or recent history imply that nobody wrote down. An untriaged inbox asset is `/triage`'s to turn into items: name it at the close and suggest `/triage`
-- **Order** - whether blockers sit above what they block, work that shares code or verification sits close together, and the priorities respect importance
-- **Mismanagement** - a goal that keeps gaining items while none resolve, work drifting from what the project is for, items reworded rather than resolved, and decisions left waiting while work piles up behind them
-- **Ambiguity** - an item an autonomous agent could misread: a headline open to two readings, no clear point at which it is done, or a link to a doc that no longer carries what the item needs. A goal whose objective is missing or no longer matches its items is ambiguous the same way
-- **Stale goals** - a goal whose date has fallen well behind the rest. Judge "behind" by the other goals' dates and the spacing of recent commits, never by the calendar, since a project can sit idle for months. Ask whether to keep its items or drop them
-- **Moves** - items or goals that would serve better elsewhere, each proposed as a question. A goal that is not a milestone, as `Goals` below defines one, is proposed for merging into the milestone its items advance
-
-Apply each round's answers before the next round, with `item move`, `goal move`, `goal merge`, `item edit`, `item add`, and `item drop`.
-
 ## Veto lists
-A batch of proposed changes only the user can settle is one veto list: a decision with one `picks = "several"` question, "Would you like to veto any of the following?", one option per proposal saying what it changes and where, and a last option `None of the above`. Every proposal the user does not veto gets applied by a later session, so add with it the work item that applies them, blocked by it, which receives the user's answer in its status log.
+A batch of small proposed changes only the user can settle is one veto list: a decision with one `picks = "several"` question, "Would you like to veto any of the following?", one option per proposal saying what it changes and where, and a last option `None of the above`. Every proposal the user does not veto gets applied by a later session, so add with it the work item that applies them, blocked by it, which receives the user's answer in its status log.
 
 ## Goals
 A goal is a large milestone of a project, such as a phase, a release, or a ticket the user names, holding the items against it. A project holds few goals, often one or two, as in `Phase 1` and `Phase 2`. The user: "The goals created so far have been far too granular."
@@ -102,9 +91,9 @@ Item order is not sticky. The user, on #116: "1a Item order is not sticky, but u
 Goal order stays the user's: never move or merge a goal without their agreement, and propose it instead. With it, `goal move G3 (--before G1 | --after G1)` moves a goal, and `goal merge G3 --into G1` moves everything of G3 into G1, after its items, and deletes G3.
 
 ## Reconciling
-An agenda falls behind its repo: a commit resolves an item, or its linked document goes. A session working items checks only the item it is about to start, against `inbox/`, `agent-dashboard report list`, and recent git history. Walking the whole agenda is `/groom`'s, which the user starts from the dashboard. Classify the item:
+An agenda falls behind its repo: a commit resolves an item, or its linked document goes. A session working items checks only the item it is about to start, against `agent-dashboard inbox list`, `agent-dashboard report list`, and recent git history. Walking the whole agenda is `/groom`'s, which the user starts from the dashboard. Classify the item:
 - **Resolved** - evidence proves it done: a commit containing its change, the described behavior or file present in the repo, a deliverable that finished it, a plan whose boxes are all checked and whose changes landed, the user's decision recorded in a doc or plan, or a linked document gone with the work it named finished. A commit resolves a work item but never a decision. Close it with `item resolve`
-- **Unclear** - only partial or circumstantial evidence that it is done. Never close one on a guess. Leave it in place, for `/groom` to raise
+- **Unclear** - only partial or circumstantial evidence that it is done. Never close one on a guess. Leave it in place, for `/groom` to settle or put to the user
 - **Blocked** - it needs something only the user can give: a decision, a task outside the agent's reach, validation that needs their hardware or credentials, or a `/consult` in unattended mode. Or it waits on another item still open. Record a blocker it did not yet name with `item edit <id> --add-blocked-by <n>`, first adding the blocking item where none exists, as `Kinds and blockers` in `practices/agenda.md` describes
 - **Open** - doable now
 
@@ -130,7 +119,8 @@ Only a project's own sessions write its agenda. The user: "they own their own ag
 
 ## Governance
 These add to `practices/governance.md`.
-- **Levels** - a domain the docs leave blank takes the default the user set for it on the dashboard's Settings, where only they can set one, and is Supervised where they set none. `agent-dashboard governance` prints the level each domain holds and what sets it. The session start loads that table after the docs, and it binds where the two differ. Where the dashboard is unreachable, the docs alone hold
+- **Personal doc** - the dashboard holds it, and only the user writes it, on the project's Settings tab. A `.agent/governance.md` here counts for nothing
+- **Levels** - a domain the docs leave blank takes the default the user set for it on their account's page on the dashboard, `Account <name>` in the page menu, where only they can set one, and is Supervised where they set none. `agent-dashboard governance` prints the personal doc, then the level each domain holds and what sets it. The session start loads that after the tracked doc, and the levels bind where the docs differ from them. Where the command fails, hold every domain at Supervised or lower until it answers, because the personal doc may allow less than the tracked one
 - **Dispatch** - one row per class of session the dashboard may start without the user's click: `Dispatch: Task check`, `Dispatch: Inbox triage`, `Dispatch: Research`, and `Dispatch: Clone work`. Its levels are the account's, each starting Supervised, and only a row of the personal doc overrides one for a project. The tracked doc stays silent on it, since it is the user's trust in their own dashboard
 - **None** - work left for the user is a user task, and the items that need it are blocked by it
 - **Supervised** - an item the user wrote, approved, or picked by name, such as "do 14", is an approved intent. An unattended run raises a decision asking whether to carry out any other item in the domain, with the item blocked by it
@@ -144,7 +134,7 @@ A session on Opus or above can have a cheaper model write out the question files
 - **A questionnaire in chat is never handed off**, since the session would write it again in its reply
 
 Spawn a new drafter with `model: sonnet`, in the foreground. The brief, or the plan of a subagent already at work, gives per question:
-- The file to write, in a directory from `mktemp -d`, since `.agent/outbox/` would publish it to the dashboard
+- The file to write, in a folder of `.agent/scratch/`
 - The decision's ID, where the question goes on an existing one, and its history: an earlier answer, quoted, and why the question is back
 - The facts it rests on, each premise already checked, as pointers where they are on file: a `path:line`, an item, or a report
 - The options, what each leads to, and the recommendation with its reason, or that there is none. A subagent drafting from its own research proposes these, and the session decides them in the check

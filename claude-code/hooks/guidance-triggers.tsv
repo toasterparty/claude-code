@@ -7,7 +7,7 @@
 #
 # A call triggering several rows gets each file once, in table order.
 
-Write,Edit,NotebookEdit	(\.md$|(^|/)\.agent/outbox/)	(^|/)\.agent/(doc|scripts)/	languages/english.md
+Write,Edit,NotebookEdit	\.md$	(^|/)\.agent/(doc|scripts)/	languages/english.md
 Write,Edit,NotebookEdit	(\.(sh|bash|ps1|psm1|py|c|h|cc|cpp|hpp|rs|ts|tsx|js|jsx|mjs|cjs|go|java|kt|cs|rb|lua|swift|zig|mk)|(^|/)(gnu)?makefile)$	-	languages/common.md,practices/testing.md,practices/failures.md,practices/debugging.md
 Write,Edit,NotebookEdit	\.(sh|bash)$	-	languages/bash.md
 Write,Edit,NotebookEdit	\.(c|h)$	-	languages/c.md
@@ -16,6 +16,6 @@ Write,Edit,NotebookEdit	(\.mk|(^|/)(gnu)?makefile)$	-	languages/make.md
 Write,Edit,NotebookEdit	(\.rs|(^|/)(cargo|\.?clippy)\.toml)$	-	languages/rust.md
 Glob,Grep,Write,Edit,NotebookEdit	(^|/)\.agent(/|$)	-	practices/agent-dir.md
 Write,Edit	(^|/)(agents|claude)\.md$	-	practices/agent-dir.md
-Read,Glob,Grep,Write,Edit	(^|/)\.agent/reports(/|$)	-	practices/reports.md
+Read,Glob,Grep,Write,Edit	(^|/)\.agent/(reports(/|$)|scratch/([0-9]{8}[a-z]+-|report-)[^/]*\.md$)	-	practices/reports.md
 Read,Glob,Grep,Write,Edit	(^|/)\.agent/git(/|$)	-	practices/scratch-clones.md
 Write,Edit	(^|/)(doc/maintainer|\.agent)/governance\.md$	-	practices/governance.md,practices/governance/template.md

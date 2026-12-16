@@ -11,7 +11,20 @@ $fixtureDir = Join-Path ([System.IO.Path]::GetTempPath()) ([System.IO.Path]::Get
 $emptyBin = Join-Path $fixtureDir 'empty-bin'
 New-Item -ItemType Directory -Path $emptyBin | Out-Null
 $savedCeiling = $env:GIT_CEILING_DIRECTORIES
-$savedPath = $env:PATH
+$originalPath = $env:PATH
+$pathSeparator = [System.IO.Path]::PathSeparator
+
+# Makes an agent-dashboard whose governance subcommand prints `levels` and exits with a code, as does
+# every other subcommand with no output, and returns the directory holding it.
+function New-DashboardStub($exitCode) {
+    $bin = Join-Path $fixtureDir "exit-$exitCode-bin"
+    New-Item -ItemType Directory -Force -Path $bin | Out-Null
+    Set-Content -LiteralPath (Join-Path $bin 'agent-dashboard.ps1') -Value "if (`$args[0] -eq 'governance') { 'levels' }; exit $exitCode"
+    $bin
+}
+
+# The fixtures are in no dashboard project, whatever the host's own dashboard answers.
+$savedPath = "$(New-DashboardStub 4)$pathSeparator$originalPath"
 
 $total = 0
 $failed = 0
@@ -63,17 +76,17 @@ function New-ContextFixture($files) {
 }
 
 function Test-ContextCase($fields) {
-    $files, $expected = $fields -split "`t", 2
+    $exitCode, $files, $expected = $fields -split "`t", 3
     $root = New-ContextFixture $files
     $expected = (ConvertFrom-Dash $expected).Replace('\n', "`n")
     $expected = $expected.Replace('<memory>', (Join-Path $root '.agent/AGENTS.md'))
     $expected = $expected.Replace('<index>', (Join-Path $root '.agent/doc/index.md'))
     $expected = $expected.Replace('<governance>', (Join-Path $root 'doc/maintainer/governance.md'))
     $expected = $expected.Replace('<personal>', (Join-Path $root '.agent/governance.md'))
-    $env:PATH = $emptyBin
+    $env:PATH = if ($exitCode -eq '127') { $emptyBin } else { "$(New-DashboardStub $exitCode)$pathSeparator$savedPath" }
     try { $sections = @(Get-OwnSections $root) }
     finally { $env:PATH = $savedPath }
-    Test-Case $expected ($sections -join "`n`n") "context files=$files"
+    Test-Case $expected ($sections -join "`n`n") "context exit=$exitCode files=$files"
 }
 
 function Test-GuidanceCase($fields) {
@@ -157,6 +170,7 @@ function Join-Sorted($names) {
 }
 
 try {
+    $env:PATH = $savedPath
     foreach ($line in Get-Content (Join-Path $PSScriptRoot 'session-start-cases.tsv')) {
         if (-not $line.Trim() -or $line.StartsWith('#')) { continue }
 
@@ -205,22 +219,17 @@ try {
     $firstSection = ($context -split "`n`nContents of ", 2)[0]
     Test-Case $true $firstSection.EndsWith("`n`nmemory caf$([char]0xE9)") 'a subdirectory of a non-ASCII repo loads the root project memory end to end'
 
-    # The effective governance table follows the docs where `agent-dashboard governance` prints one,
-    # run from the repo root, and nothing else changes where the command is missing or fails.
+    # The dashboard's governance comes whole from `agent-dashboard governance`, run in the repo root.
     $stubBin = Join-Path $fixtureDir 'stub-bin'
     New-Item -ItemType Directory -Path $stubBin | Out-Null
     $stub = Join-Path $stubBin 'agent-dashboard.ps1'
-    $pathSeparator = [System.IO.Path]::PathSeparator
     try {
         Set-Content -LiteralPath $stub -Value 'if ($args[0] -ne ''governance'') { exit 2 }; "| Domain | Level | Set by |"; "| $(Split-Path -Leaf (Get-Location).Path) |"'
         $env:PATH = "$stubBin$pathSeparator$savedPath"
         Test-Case "Output of agent-dashboard governance ($EffectiveGovernanceLabel):`n`n| Domain | Level | Set by |`n| plain |" `
-            (Get-CommandSection $plain governance $EffectiveGovernanceLabel) 'the governance table is labeled and read from the repo root'
-        $env:PATH = $emptyBin
-        Test-Case '' (Get-CommandSection $plain governance $EffectiveGovernanceLabel) 'no agent-dashboard command adds no table'
-        Set-Content -LiteralPath $stub -Value '"| Domain |"; Write-Error "error: unreachable"; exit 1'
-        $env:PATH = "$stubBin$pathSeparator$savedPath"
-        Test-Case '' (Get-CommandSection $plain governance $EffectiveGovernanceLabel) 'a failing agent-dashboard command adds no table'
+            (Get-PersonalGovernanceSection $plain) 'the governance table is labeled and read from the repo root'
+        Set-Content -LiteralPath $stub -Value 'Write-Error "error: unreachable"; exit 3'
+        Test-Case $UnreadGovernanceLine (Get-PersonalGovernanceSection $plain) 'a failure written to stderr is read by its exit code'
 
         # The project settings follow the governance table end to end where `agent-dashboard settings`
         # prints any, and add nothing where it prints nothing, as for a project with neither copy.
@@ -268,11 +277,11 @@ try {
         $subagentRequest = @{ source = 'compact'; cwd = $ordered; agent_id = 'a1' }
         $subagentContexts = Get-EveryContextPart $subagentRequest
         Test-Case 0 @($subagentContexts | Where-Object { $_.Length -ge 10000 }).Count 'every part of a subagent with an oversized doc index stays under the cap'
-        Test-Case '.agent/AGENTS.md,.agent/doc/index.md,doc/maintainer/governance.md,.agent/governance.md,agent-dashboard governance,.agent/doc/index.md,.agent/doc/index.md' `
+        Test-Case '.agent/AGENTS.md,.agent/doc/index.md,doc/maintainer/governance.md,agent-dashboard governance,.agent/doc/index.md,.agent/doc/index.md' `
             (@(Get-LoadedSections ($subagentContexts -join "`n") $ordered) -join ',') 'a subagent loads its repo own sections, in order within each part'
         $mainContexts = Get-EveryContextPart $mainRequest
         Test-Case 0 @($mainContexts | Where-Object { $_.Length -ge 10000 }).Count 'every part of a main session with an oversized doc index stays under the cap'
-        Test-Case '.agent/AGENTS.md,.agent/doc/index.md,.agent/doc/index.md,.agent/doc/index.md,.agent/governance.md,agent-dashboard governance,doc/maintainer/governance.md,languages/bash.md,languages/common.md,practices/agent-dir.md,practices/debugging.md,practices/failures.md,practices/testing.md' `
+        Test-Case '.agent/AGENTS.md,.agent/doc/index.md,.agent/doc/index.md,.agent/doc/index.md,agent-dashboard governance,doc/maintainer/governance.md,languages/bash.md,languages/common.md,practices/agent-dir.md,practices/debugging.md,practices/failures.md,practices/testing.md' `
             (Join-Sorted (Get-LoadedSections ($mainContexts -join "`n") $ordered)) 'a main session loads its own sections and guidance, each once'
         $leads = $true
         for ($i = 0; $i -lt $configuredParts.Count; $i++) {
@@ -287,6 +296,7 @@ try {
 }
 finally {
     $env:GIT_CEILING_DIRECTORIES = $savedCeiling
+    $env:PATH = $originalPath
 }
 
 # settings.json runs one context part per number from 1, as many as every guidance file fills after
