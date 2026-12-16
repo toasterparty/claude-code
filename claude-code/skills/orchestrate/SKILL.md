@@ -20,11 +20,11 @@ Then start the report, with a subject naming the objective, and fill it as the r
 ## Pre-flight
 Before the first delegation, find every question the run will need answered, because a question met mid-run either stalls its work or gets a guess the user may reverse. The user, on orchestrated runs: "The ideal orchstration has has all the answers it needs before it starts."
 
-Read the documents the objective rests on, list every decision the work will plainly need that nothing written settles, and sort them as `practices/decisions.md` directs. Hand the non-trivial ones to one `/consult`, as its `Called by another skill` describes, then raise the plain ones together. Record each answer word for word in the doc it governs.
+Read the documents the objective rests on, list every decision the work will plainly need that nothing written settles, the design questions of `Delegated` domains included, and sort them as `practices/decisions.md` directs. Hand the non-trivial ones and those design questions to one `/consult`, as its `Called by another skill` describes, which asks the big ones and lists the rest as assumed answers. Then ask the plain ones together. Record each answer word for word in the doc it governs, and each assumed answer that stands beside them. One the user did not object to needs no call later.
 
 Then go unattended as `Unattended mode` in `practices/decisions.md` describes, saying "going unattended", and start at once on the work no question holds. Follow unattended mode as `Open questions` below extends it.
 
-A user message mid-run that widens or redirects the objective ends unattended mode, so raise the questions the added work needs as above before that work starts, then say "going unattended" again.
+A user message mid-run that widens or redirects the objective ends unattended mode, so ask the questions the added work needs as above before that work starts, then say "going unattended" again.
 
 ## Delegating
 Break the objective into delegations ordered by dependency, each with a plan written under `practices/plans.md`, and hand each to the cheapest worker that can be trusted with it:
@@ -42,15 +42,15 @@ Subagents edit the working tree directly, never a worktree, whose branch and mer
 Each plan also states, since a subagent never reads this skill:
 - That it sorts its open questions as `Unattended mode` in `practices/decisions.md` directs, and raises to the orchestrator what that does not settle
 - That it runs builds and tests in the foreground, up to the Bash tool's 10-minute limit, and backgrounds only longer work, because a subagent that backgrounds a build and ends its turn wakes the orchestrator at full context
-- That it settles routine choices itself without a record, and records as a call only a choice the user could observe and might plausibly veto, as `Decided without asking` in `practices/decisions.md` describes
-- That its result lists those calls, the questions it raised, what it left untested, and the follow-up work it found
+- That it settles routine choices itself without a record, and records as a call only a choice the user could observe and might plausibly veto, as `Decided without asking` in `practices/decisions.md` describes, with the pre-flight's answers and standing assumptions that bear on its work, since those need no call
+- That its result lists those calls, each with the design question it settles where the user was never asked one they may have an opinion on, the questions it raised, what it left untested, and the follow-up work it found
 
 ## Open questions
 After the pre-flight, the orchestrator stands in for the user and settles itself every choice the run meets short of a question that blocks, the questions its subagents raise included, even one the user would see or feel. In a repo with a governance doc, as `practices/governance.md` describes, the stand-in skips its `None` and `Supervised` domains, whose judgments stay with a human, and raises their questions instead.
 
 A question blocks only where its likeliest answer would contradict a written design or plan, or where a wrong guess would throw away most of the objective's work, because a run that halts at every gap makes little progress, and a finished prototype is cheaper to correct than a stalled one. Raise it, under the report's `Blocked`, and take another thread. Expect few, since the pre-flight raised what the work plainly needed.
 
-Settle every other choice yourself, and record as a call, the moment it is made, only one the user could observe and might plausibly veto. Hand each choice back to the subagent that raised it, continuing it with its context through `SendMessage`, or else in a new delegation whose plan carries the answer.
+Settle every other choice yourself, and record as a call, the moment it is made, only one the user could observe and might plausibly veto, worded as the design question it settles where `Decided without asking` in `practices/decisions.md` says so. Hand each choice back to the subagent that raised it, continuing it with its context through `SendMessage`, or else in a new delegation whose plan carries the answer.
 
 ## Verifying
 Verify each delegation before anything builds on it: read its diff or findings, the evidence its result cites, and any screenshot or render it produced. Run the project's full validation yourself whenever something has landed since the last run and no subagent is building, rather than rerunning each delegation's checks, because a rerun per delegation competes with the builds running beside it. Before the close, wherever a subagent touched source, run `git status --short` and the full validation once more, because a subagent can leave scratch edits behind.

@@ -1,6 +1,6 @@
 ---
 name: groom
-description: Bring one dashboard project's agenda, or the goals named, up to date with the repo, into the item format, and into an order and scope worth working from the top - close what is done, fix items, add missing work, reorder, and put to the user what only they can settle, as decisions from a dashboard session and as a questionnaire at a terminal. Changes only the agenda.
+description: Bring one dashboard project's agenda, or the goals named, up to date with the repo, into the item format, and into an order and scope worth working from the top - close what is done, fix items, add missing work, reorder, and put to the user what only they can settle, as decisions from a dashboard session and as a questionnaire at a terminal. Changes only the agenda, and outbox files that do not read cold.
 argument-hint: "[the goals G1, G2]"
 disable-model-invocation: true
 ---
@@ -11,7 +11,7 @@ An agenda falls behind its repo and drifts: a commit finishes an item nobody clo
 
 Read `practices/agenda.md` first, then `Run steps`, `Closing a run`, `Goals`, `Order`, and `Reconciling` in `practices/dashboard.md`. This skill applies their rules, and names them rather than restating them.
 
-The pass changes the agenda and nothing else: no tracked file, and nothing under `.agent/` but its report draft. The dashboard runs it read-only beside other sessions. The inbox is `/triage`'s: where it holds an untriaged entry, suggest `/triage` at the close. Finished docs are `/tidy`'s: where a finding names a doc in `doc/work/` that serves no open item, suggest `/tidy` there too.
+The pass changes the agenda, and the outbox files section 4 names, and nothing else: no tracked file, and nothing under `.agent/` but its report draft and the copies of those files in `scratch/`. The dashboard runs it read-only beside other sessions. The inbox is `/triage`'s: where it holds an untriaged entry, suggest `/triage` at the close. Finished docs are `/tidy`'s: where a finding names a doc in `doc/work/` that serves no open item, suggest `/tidy` there too.
 
 **Scope** - the whole agenda, or only the goals the invocation names. With goals named, walk their items alone, look for missing work only within their objectives, and leave the order of goals as it is.
 
@@ -54,6 +54,7 @@ Take each open item in agenda order, from its `item show`:
 - **Goals** - draft a missing objective as `Goals` describes, and correct one that no longer matches its items, with `goal propose` where the user wrote or accepted it. Rename a goal whose title is over 100 characters. Move an item that serves another goal better. A goal that is not a milestone, as `Goals` defines one, and a goal order that works against the objectives are candidate questions
 - **Stale goals** - a goal whose date has fallen well behind the rest, judged by the other goals' dates and the spacing of recent commits, never by the calendar, since a project can sit idle for months. Whether to keep its items is a candidate question
 - **Mismanagement** - a goal that keeps gaining items while none resolve, work drifting from what the project is for, and items reworded rather than resolved. Fix the cause where one of the changes above does, and otherwise make it a candidate question. An open decision that much of the work waits on is asked already: name it in the close
+- **Outbox** - a finding on an outbox file names an item, a goal, or an `.agent/` path in it, which its reader cannot follow. Rewrite the file to read cold, from `outbox get` and back with `outbox add` under the same name and goal, or leave it where the reference is meant, listing it under `Findings left`
 
 ## 5. Ask
 Cut the candidates first, as the last paragraph of `## 2. Research` in `skills/consult/SKILL.md` directs: no question whose answer the evidence settles or would not change what is done.
@@ -82,7 +83,7 @@ Close as `Closing a run` describes, the closes and the items above already linke
     - > <the user's words, verbatim, wherever they typed the answer rather than picked an option>
 
 ## Findings left
-- #<id> <the finding, as `findings` words it> - <why the prose stays>
+- #<id>, or <outbox path> <the finding, as `findings` words it> - <why the prose stays>
 ```
 
 In chat, report in a couple of lines how many items the pass closed, added, and changed and what it raised, since those changes are the whole of its work. Leave out the agenda's other counts unless the user's message mentions the agenda, as `Chat reports` in `practices/agenda.md` describes.

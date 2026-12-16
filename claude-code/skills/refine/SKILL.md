@@ -112,7 +112,7 @@ Raise rather than make, however good:
 - A risky restructure of load-bearing code
 - Work too large for this pass
 
-Except an agent-owned decision: one the project's governance doc or instructions give to the agent, as `practices/decisions.md` defines it, such as a tuning constant or a layout choice. Make that decision yourself in every mode, because raising it hands the user a decision they delegated. Implement it unless it is a risky restructure or too large, and where the user could observe it and might plausibly veto it, as `Decided without asking` in `practices/decisions.md` describes, record it as a call the moment you make it.
+Except an agent-owned decision: one the project's governance doc or instructions give to the agent, as `practices/decisions.md` defines it, such as a tuning constant or a layout choice. Make that decision yourself, except that guided mode raises a design question in a `Delegated` domain that the user may have an opinion on, since they are there to answer it. Implement it unless it is a risky restructure or too large, and where the user could observe it and might plausibly veto it, as `Decided without asking` in `practices/decisions.md` describes, record it as a call the moment you make it.
 
 ## 6. Review
 
@@ -176,4 +176,4 @@ Recommendation: (a)
 - <each intended delta from Step 7, like: 3 tests deleted with parser/legacy.py>
 ```
 
-Name the report and give the highlights in a sentence or two.
+End in chat with the report's path, the count of items under `Needs your review`, and the highlights in two sentences at most. Never list the fixes or the raised items, which the report holds.

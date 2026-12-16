@@ -52,7 +52,7 @@ Paths in this file and in every guidance file are relative to this file's direct
 - `practices/agent-dir.md`: before a shell command that searches or writes under `.agent/`
 - `practices/scratch-clones.md`: before creating a clone under `.agent/git/`, running git in one, or first editing another repo's checkout
 - `practices/reports.md`: before a skill starts its report
-- `practices/agenda.md`, only in a project on the agent-dashboard: before running a skill or `agent-dashboard`, asking a question, or reporting a task done. If the session start did not name it as one, run `agent-dashboard status`: exit 4 or 127 means it is not
+- `practices/agenda.md`, only in a project on the agent-dashboard: before running a skill or `agent-dashboard`, asking a question, or reporting a task done. If the session start did not name it as one, run `agent-dashboard status`: exit 4 or 127 means it is not: carry on without mentioning the dashboard, unless the user's request needs it
 
 # Project structure
 Agent working files live in `<repo>/.agent/`, never `<repo>/.claude/`. Read `.agent/scripts/index.md` before writing a script or running a multi-step procedure by hand. Search `.agent/`, the `.agent/` of any other repo the work touches, and, in a project on the agent-dashboard, `agent-dashboard inbox list --all`, before researching externally or telling the user that something does not exist.

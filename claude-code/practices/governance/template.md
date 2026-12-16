@@ -14,7 +14,9 @@ Governance, meaning this document and the instructions the repository gives agen
 | **Delegated** | Humans own the judgment, but an agent may settle open decisions itself during execution. |
 | **Autonomous** | An agent may make judgments without consulting anyone, and has full discretion over how the domain's tasks are done. |
 
-A domain with no row or a blank cell takes the level the human directing the agent set as their default for that domain, and is **Supervised** where they set none.
+A level is a ceiling: it limits what an agent may settle alone, and never forbids it from asking a human first.
+
+A domain with no row or a blank cell is **Supervised**, whatever default the human directing the agent set elsewhere.
 
 A change ships when `<DEFINE HERE>`.
 

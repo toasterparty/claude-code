@@ -21,7 +21,7 @@ Any number of sessions may record at once. A subagent records its own work as th
 
 A non-zero exit means the command did nothing, and its error text says what to do:
 - `1` or `2` - the request was refused, or its arguments are malformed. Fix it and run it again
-- `2` with `unrecognized subcommand`, for a subcommand these files name - this host's `agent-dashboard` is too old to know it. Tell the user to run `! agent-dashboard update`, carry on with the subcommands it does know, and leave a deliverable in `.agent/outbox/`, or `.agent/outbox/<goal's slug>/`, which a build that old still copies to the dashboard
+- `2` with `unrecognized subcommand` or `unexpected argument`, for a subcommand or flag these files name - this host's `agent-dashboard` is too old to know it. Tell the user to run `! agent-dashboard update`, carry on with what it does know, leaving out that flag, and leave a deliverable in `.agent/outbox/`, or `.agent/outbox/<goal's slug>/`, which a build that old still copies to the dashboard
 - `3` - the dashboard is unreachable. Say so in your final message and stop, since no record of the work can be kept
 - `4` - the directory is in no dashboard project, so this file does not apply and skills run as they are written. Only the user adds a project, by running `agent-dashboard add [<name>]` in its root: never run it yourself. Where the task needed the agenda, tell them so
 
@@ -76,11 +76,11 @@ Every blocker is an item, so blocked work always waits on someone. Never write a
 Set a dependency on the blocked item only. The server clears a blocker once it closes. `item edit <id>` changes any of these later, as its `--help` lists: `--add-blocked-by 13` adds a blocker, `--blocked-by` replaces them all, and `--kind` retypes an item, to `decision` with `--question`.
 
 ## Decisions
-Where the user is at the keyboard, put a non-trivial decision, as `practices/decisions.md` defines one, through `/consult` in chat. Raise every other decision on the dashboard, a non-trivial one included where nobody is at the keyboard, carrying in its question the context a `/consult` would give it. Never put one in both places. Ask in chat only in a true conversation, one where each answer can shape the next question, such as the interview of `/consult`, the rounds of `/groom` at a terminal, or the walkthrough of a guided `/refine`, or in a one-line question such as "Deploy it now?". The user: "Preflight questionnaire goes against the design direction of the dashboard. Avoid writing a question for both chat and dashboard. A dashboarded project should only need chat questions for a true conversation".
+Where a question goes depends on where the session runs, and no question goes in both places. The user: "Local sessions prefer to ask inline, I am often wanting lowest latency possible in a single-threaded mindset. Dashboard are the opposite context/strategy."
+- **A session at a terminal** - asks every question in chat while the user is there, the plain ones included, as `practices/decisions.md` describes. Once it goes unattended, it raises them on the dashboard
+- **A dashboard session** - raises every question as a decision and carries on with other work, or ends, because the user is not at its terminal and reads its final message on the session's page. Only a skill the user started there to interview them, such as `/consult` or a guided `/refine`, and the readiness question of `/orchestrate`'s pre-flight end the turn on a question, which the page shows as a form, and the answer resumes the session
 
-A dashboard session never waits on the user, who is not at its terminal and reads its final message on the session's page. A skill that interviews by design, such as `/consult`, still ends its turn on its questionnaire, which the page shows as a form, and the answer resumes the session. The readiness question of `/orchestrate`'s pre-flight ends the turn the same way. Every other question is raised, and the session carries on with other work or ends.
-
-Raise a decision with its whole question the moment it is known, because the user answers from the question alone, long after the session has ended:
+Raise a decision the moment it is known, with its whole question and the context a `/consult` would give it, because the user answers from the question alone, long after the session has ended:
 
 ```
 agent-dashboard decision add --headline "<one line>" --question - [--goal G3] [--sub "<line>"]... [--ref "<label>=<target>"]... [--blocked-by 12,13] [--before 14 | --after 14] [--report <name>] <<'EOF'
@@ -106,7 +106,7 @@ EOF
 
 Then block the work that waits on it, and start at once on other work, or end. Read `agent-dashboard answers` between steps and fold each answer in as it lands.
 
-A design gap is known the moment a session meets it: a choice that later work will need, that nothing written settles, and that only the user can make. Raise it then, even where the session's own task does not wait on it. The user: "The ideal orchstration has has all the answers it needs before it starts." Where the options still need research, add the research item instead.
+A design gap is known the moment a session meets it: a choice that later work will need, that nothing written settles, and that only the user can make. Ask or raise it then, even where the session's own task does not wait on it. The user: "The ideal orchstration has has all the answers it needs before it starts." Where the options still need research, add the research item instead.
 
 `item edit <id> --kind decision --question -` turns a finished research item into its decision, and `agent-dashboard decision ask <id> --question -` sets or replaces an open decision's question before any part of it is answered. `agent-dashboard decision answer <id> --text "<the user's words>"` closes a decision with an answer the user gave in a session, word for word, so use it only for the user's own answer to that question.
 
@@ -116,10 +116,12 @@ A commit settles no decision and accepts no call, because the user commits a dif
 A call is a choice worth a record, as `Decided without asking` in `practices/decisions.md` defines one, never a routine choice. Record each the moment it is made, not at the run's close, so the user can accept or veto it on the dashboard even where the run never closes:
 
 ```
-agent-dashboard call add --text "<what was chosen>" --context "<the background that made the choice come up>" --alternative "<the alternative given up>" [--item 14] [--ref "<label>=<target>"] [--domain "<governance domain>"] [--group CG2] [--goal G3] [--report <name>]
+agent-dashboard call add [--question "<the design question, ending in ?>"] --text "<what was built>" --context "<the background that made the choice come up>" --alternative "<the alternative given up>" [--item 14] [--ref "<label>=<target>"] [--domain "<governance domain>"] [--group CG2] [--goal G3] [--report <name>]
 ```
 
-It prints `added C4`, an ID of its own. `--context` is markdown for a reader who has not seen the run, never repeating `--text`, because the user reviews the call from it. Every other value is one line. `--item` names the item the call shaped, and `--ref` the doc or spec section.
+It prints `added C4`, an ID of its own. Give `--question` only where the call settles a design question the user was never asked and may have an opinion on, as that section says, with `--text` as the answer built: `--question "Should a button start its session at once?" --text "It starts at once, with no model pick"`. Both are at most 100 characters. Record any other choice worth a record without it, and the dashboard hides that call from the user's review. `agent-dashboard call edit C4 --question "<question>"` adds or corrects one, and `--clear-question` removes it.
+
+`--context` is markdown for a reader who has not seen the run, never repeating `--text`, because the user reviews the call from it. Every other value is one line. `--item` names the item the call shaped, and `--ref` the doc or spec section.
 
 When several calls will share background, such as those of one design pass, open a group first: `agent-dashboard call group --title "<what they share>" --context "<the shared background>" [--goal G3] [--report <name>]` prints `added CG2`. Add each call with `--group CG2`, keeping its `--context` to what is its own.
 
@@ -142,13 +144,15 @@ Either command names each doc in `doc/work/` that no open item links any more. M
 
 ## Working files
 The dashboard holds the user's inbox, the deliverables handed to them, and the archived docs. `.agent/` holds the rest, as `practices/agent-dir.md` describes.
-- **Inbox** - the notes, files, and links the user submits, and the notes other projects send. `agent-dashboard inbox list` prints the untriaged ones, as `E341 note, submitted 2026-12-15, goal G1 Phase 1: <headline>`, and `--all` adds the triaged and archived. `inbox show E341` prints one that is text. `inbox get E342...` writes the files of others, such as an image, to `.agent/scratch/` and prints their paths, for `Read`. A file dropped in `.agent/inbox/` becomes an entry within the hour
+- **Inbox** - the notes, files, and links the user submits, and the notes other projects send. `agent-dashboard inbox list` prints the untriaged ones, as `E341 note, submitted 2026-12-15, goal G1 Phase 1: <headline>`, and `--all` adds the triaged and archived. `inbox triaged` marks one, as `Inbox independence` below describes. `inbox show E341` prints one that is text. `inbox get E342...` writes the files of others, such as an image, to `.agent/scratch/` and prints their paths, for `Read`. A file dropped in `.agent/inbox/` becomes an entry within the hour
 - **Outbox** - `agent-dashboard outbox add <path>... [--goal G3|none]` hands over a deliverable, as `Deliverables` in `practices/agent-dir.md` defines one: a file, or a folder with its tree. It prints the path it took, as `added outbox/phase-1/pr.md`, in the folder of the session's goal unless `--goal` names another. Adding the same name again replaces the file. To replace a folder, run `outbox remove <path>` first, since adding keeps the files the new one lacks. `outbox list` prints what is there, and `outbox get <path>...` writes it to `.agent/scratch/`
 - **Docs** - `agent-dashboard doc archive <path>...` moves a finished doc under `.agent/doc/` to the server, where the links to it keep working. `doc list --archived [--grep <text>]` finds one, and `doc show <path>` prints it. `doc restore <path>` writes an archived one back to `.agent/doc/`, where nothing may be at its path, and counts it as live again
 - **What the user can open** - `doc/` and `scripts/` are copied to the dashboard after each turn. `scratch/` and `git/` never are, so a path there tells a reader of the dashboard nothing
 
 ## Inbox independence
-No item names, links, or depends on an inbox entry, because an item has to stand alone for the session that takes it. Triaging an entry means carrying every action it implies into items, with a distillation in a doc under `.agent/doc/` linked where the detail runs longer. A plan not yet executed is copied whole into `doc/work/`, since the executing session must read all of it. Archiving an entry is the user's.
+No item names, links, or depends on an inbox entry, because an item has to stand alone for the session that takes it. Triaging an entry means carrying every action it implies into items, with a distillation in a doc under `.agent/doc/` linked where the detail runs longer. A plan not yet executed is copied whole into `doc/work/`, since the executing session must read all of it.
+
+The session that triages an entry then records what it became, on the entry rather than on any item: `agent-dashboard inbox triaged E341... --items 12,13`, naming the items added for it, decisions included, and those that already covered it, or `--no-items` for an entry that led to nothing. Entries that led to different items take a command each. The dashboard archives an entry once every item it names is closed, and one with `--no-items` at once. The user: "You/dashboard is responsible for archiving done/resolved inbox items." Only the user takes back a note that is not yet triaged.
 
 ## Chat reports
 The user: "Don't mention agenda updates in chat unless I mention them explicitly". So a reply, a task's closing reply and a skill's close included, gives agenda counts, or names the items a session added, closed, or changed, only where the user's message mentions the agenda, its items, or the dashboard. Otherwise describe the work done, and what is left of it, by what it changes in the project. Where the user's message does mention them, give counts by kind, as in "Resolved 3 items and added 2. 12 decisions and 2 user tasks wait on you.", without item IDs mid-sentence.

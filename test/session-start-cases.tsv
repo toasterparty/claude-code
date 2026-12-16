@@ -49,7 +49,7 @@ context	4	governance,personal	Contents of <governance> (governance doc: agent au
 context	4	-	-
 
 # In a dashboard project the command's output takes its place, and a doc left on disk never loads
-context	0	governance,personal	Contents of <governance> (governance doc: agent authority in each domain, as practices/governance.md describes):\n\ngovernance\n\nOutput of agent-dashboard governance (effective governance: the user's personal doc where they keep one, each of whose rows replaces the governance doc's row for the same domain, then the level each domain holds in this project with the account's defaults, which binds where the docs differ. This project is on the agent-dashboard: read practices/agenda.md before running a skill, asking a question, or reporting a task done):\n\nlevels
+context	0	governance,personal	Contents of <governance> (governance doc: agent authority in each domain, as practices/governance.md describes):\n\ngovernance\n\nOutput of agent-dashboard governance (effective governance: the user's personal doc where they keep one, each of whose rows replaces the governance doc's row for the same domain, then the level each domain holds in this project and what sets it, which binds where the docs differ. This project is on the agent-dashboard: read practices/agenda.md before running a skill, asking a question, or reporting a task done):\n\nlevels
 
 # An unreachable dashboard, a refusal, or a command too old to know the subcommand caps every domain,
 # and neither the failed command's output nor a doc left on disk loads
