@@ -18,6 +18,8 @@ languages/common.md,practices/testing.md,practices/failures.md,practices/debuggi
 languages/common.md,practices/testing.md,practices/failures.md,practices/debugging.md,languages/c.md	Edit	/repo/src/main.c
 languages/common.md,practices/testing.md,practices/failures.md,practices/debugging.md,languages/c.md	Edit	/repo/include/main.h
 languages/common.md,practices/testing.md,practices/failures.md,practices/debugging.md,languages/python.md	Edit	/repo/tools/bake.py
+languages/common.md,practices/testing.md,practices/failures.md,practices/debugging.md,languages/python.md,languages/fac-py.md	Write	/repo/fac.py
+languages/common.md,practices/testing.md,practices/failures.md,practices/debugging.md,languages/python.md	Write	/repo/myfac.py
 languages/common.md,practices/testing.md,practices/failures.md,practices/debugging.md,languages/make.md	Edit	/repo/Makefile
 languages/common.md,practices/testing.md,practices/failures.md,practices/debugging.md,languages/make.md	Edit	/repo/build/rules.mk
 languages/common.md,practices/testing.md,practices/failures.md,practices/debugging.md,languages/rust.md	Edit	/repo/crates/server/src/lib.rs
