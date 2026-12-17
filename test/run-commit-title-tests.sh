@@ -77,6 +77,54 @@ bash "$COMMIT_TITLE" --repo "$unborn" --title 'Add a.txt'
 check_status 'fresh Add a.txt' "$unborn" 'a repo with no commits hashes'
 check 'trunk' "$(sed -n 3p "$unborn/.agent/commit-title.txt")" 'line 3 names the branch the title was written on'
 
+check_suggestion() {
+    check "$1" "$(bash "$COMMIT_TITLE" --repo "$2" --suggest)" "$3"
+}
+
+store_title() {
+    local repo="$1"
+    shift
+    mkdir -p "$repo/.agent"
+    printf '%s\n' "$@" > "$repo/.agent/commit-title.txt"
+}
+
+suggesting="$FIXTURE_DIR/suggesting"
+git clone -q "$TOP_DIR" "$suggesting"
+branch="$(git -C "$suggesting" branch --show-current)"
+check_suggestion '' "$suggesting" 'no stored title suggests nothing'
+bash "$COMMIT_TITLE" --repo "$suggesting" --title 'Fix the thing'
+check_suggestion 'Fix the thing' "$suggesting/test" 'the stored title is suggested, from a subdirectory too'
+printf 'edit\n' >> "$suggesting/README.md"
+check_suggestion 'Fix the thing' "$suggesting" 'an edit since the write leaves the title suggested'
+store_title "$suggesting" 'Fix the thing' 'hash' 'some-other-branch'
+check_suggestion '' "$suggesting" 'a title written on another branch is not suggested'
+store_title "$suggesting" 'Fix the thing' 'hash'
+check_suggestion 'Fix the thing' "$suggesting" 'a title that names no branch is suggested'
+store_title "$suggesting" 'Fix the thing' 'hash' "$branch"
+check_suggestion 'Fix the thing' "$suggesting" 'a title written on this branch is suggested'
+
+title_file="$suggesting/.agent/commit-title.txt"
+head_time="$(git -C "$suggesting" log -1 --format=%ct)"
+touch -d "@$((head_time - 60))" "$title_file"
+check_suggestion '' "$suggesting" 'a title written a minute before the HEAD commit is not suggested'
+touch -d "@$head_time" "$title_file"
+check_suggestion '' "$suggesting" 'a title written in the same second as the HEAD commit is not suggested'
+touch -d "@$head_time.5" "$title_file"
+check_suggestion 'Fix the thing' "$suggesting" 'a title written half a second after the HEAD commit is suggested'
+touch -d "@$((head_time + 60))" "$title_file"
+check_suggestion 'Fix the thing' "$suggesting" 'a title written a minute after the HEAD commit is suggested'
+
+# git's own records of a merge in progress, written by hand.
+store_title "$suggesting" 'Fix the thing' 'hash' "$branch"
+git -C "$suggesting" rev-parse HEAD > "$suggesting/.git/MERGE_HEAD"
+printf "Merge branch 'topic'\n\n# Conflicts:\n" > "$suggesting/.git/MERGE_MSG"
+check_suggestion "Merge branch 'topic'" "$suggesting" 'a merge in progress suggests the title git drafted'
+: > "$suggesting/.git/MERGE_MSG"
+check_suggestion 'Fix the thing' "$suggesting" 'a merge without a drafted message falls back to the stored title'
+touch -d '@0' "$unborn/.agent/commit-title.txt"
+check_suggestion 'Add a.txt' "$unborn" 'a repo with no commits suggests its title, however old'
+
+check_exit 2 '--suggest with --title is rejected' --repo "$clone" --title 'Fix it' --suggest
 check_exit 2 'an empty title is rejected' --repo "$clone" --title ''
 check_exit 2 'a two-line title is rejected' --repo "$clone" --title $'One\nTwo'
 check_exit 2 'a title with a leading space is rejected' --repo "$clone" --title ' Fix it'

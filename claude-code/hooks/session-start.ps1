@@ -33,7 +33,7 @@ $FetchTimeoutS = 3
 $ShortShaLen = 7
 $GovernanceLabel = 'governance doc: agent authority in each domain, as practices/governance.md describes'
 $PersonalGovernanceLabel = "personal governance doc: each row replaces the governance doc's row for the same domain"
-$EffectiveGovernanceLabel = "effective governance: the user's personal doc where they keep one, each of whose rows replaces the governance doc's row for the same domain, then the level each domain holds in this project and what sets it, which binds where the docs differ. This project is on the agent-dashboard: read practices/agenda.md before running a skill, asking a question, or reporting a task done"
+$EffectiveGovernanceLabel = "effective governance: the user's personal doc where they keep one, each of whose rows replaces the governance doc's row for the same domain, then the level each domain holds in this project and what sets it, which binds where the docs differ, except that in a project with neither doc an unset domain follows practices/decisions.md alone. This project is on the agent-dashboard: read practices/agenda.md before running a skill, asking a question, or reporting a task done"
 $UnreadGovernanceLine = 'The personal governance could not be read. Hold every domain at Supervised or lower until "agent-dashboard governance" answers.'
 $ProjectSettingsLabel = 'project settings: the validation to run before reporting done, the references to know, and the build and host limits to keep'
 $DocIndexLabel = 'doc index: read each doc when its line says a task needs it'
@@ -171,13 +171,22 @@ function Get-OwnSections($root) {
     foreach ($section in $sections) { Get-SectionChunks $section }
 }
 
-# Returns the repo's tracked paths and its top-level entries, which name an untracked .agent too.
+# Returns the paths a session in the repo is likely to touch: the root itself, since guidance-gate
+# matches absolute paths and the root may lie under another repo's .agent/git/, then the tracked paths,
+# the top-level entries, which name an untracked .agent too, and the untracked .agent/scripts/ without
+# its data/. The rest of .agent/ is left to guidance-gate, because scratch files come in languages the
+# repo does not use.
 function Get-RepoPaths($root) {
+    "$($root.Replace('\', '/'))/"
     $tracked = @()
     # Windows PowerShell turns a native command's redirected stderr into a terminating error under Stop.
     try { $tracked = @(git -C $root -c core.quotePath=false ls-files 2>$null) } catch {}
     $entries = @(Get-ChildItem -LiteralPath $root -Force -Name -ErrorAction SilentlyContinue)
     $tracked + $entries
+    Get-ChildItem -LiteralPath (Join-Path $root '.agent/scripts') -Force -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -ne 'data' } |
+        Get-ChildItem -Recurse -File -Force -ErrorAction SilentlyContinue |
+        ForEach-Object { $_.FullName.Replace('\', '/') }
 }
 
 # Returns each guidance file a path among $paths triggers, once, in table order. Every tool counts,

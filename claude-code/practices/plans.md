@@ -6,6 +6,7 @@ Completeness outranks brevity: state a fact at every step that needs it. A plan 
 - One numbered step per action, dependencies named, so serial and parallel work are distinguishable.
 - Each step states its intent and its verification: the command to run and the result that counts as passing.
 - State the done condition and the non-goals; decide every choice the plan raises, or mark it the executor's discretion.
+- A plan for a subagent names every file it must write, because Claude Code tells subagents not to write report files.
 
 ## Executing
 When executing a plan the user wrote, such as an inbox entry on the dashboard or a file they name:

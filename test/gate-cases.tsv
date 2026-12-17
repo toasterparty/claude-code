@@ -483,6 +483,50 @@ deny	eval "git push"
 deny	python3 -c "import os; os.system('git push')"
 deny	echo 'git push' | bash
 
+# A quoted argument or heredoc body handed to agent-dashboard is data, as agenda text quoting a command
+allow	agent-dashboard item add --headline "such as \`run\` or \`config\` ... \`git config\`"
+allow	agent-dashboard call add --context "the \`facere.git\` remote, after git push origin main"
+allow	agent-dashboard item add --headline "Fix: the commit title named sudo apt-get install"
+allow	agent-dashboard item add --headline "awk on gh pr edit output" && echo ok
+allow	agent-dashboard call add --context "jq '.[] | select(.cmd == \"gh pr edit\")' reads it"
+allow	agent-dashboard item add --headline "grep agent-dashboard-server approve in the doc"
+allow	agent-dashboard item add --headline 'run sudo reboot, then git push'
+allow	agent-dashboard call add --context "first line<NL>then git push --force<NL>last line"
+allow	agent-dashboard call add --context "it said \"git push\" twice" --headline 'x'
+allow	agent-dashboard decision add --question - <<'EOF'<NL>Should we git push now?<NL>EOF
+allow	agent-dashboard decision add --question - <<EOF<NL>Should we sudo reboot now?<NL>EOF
+allow	agent-dashboard decision add --question - <<-"EOF"<NL>	May gh pr merge 5 run?<NL>	EOF
+allow	agent-dashboard item add --headline - <<< "git push"
+allow	/usr/local/bin/agent-dashboard item add --headline "git push"
+allow	AGENT_DASHBOARD_URL=x agent-dashboard item add --headline "git push"
+allow	if agent-dashboard item add --headline "git push"; then echo ok; fi
+allow	agent-dashboard item add --headline "git push" # it's a note
+allow	cat <<'EOF' > n.md<NL>it's<NL>EOF<NL>agent-dashboard item add --headline "git push"
+allow	agent-dashboard item add --headline "x" 2>&1 | tail -1
+
+# Text around agent-dashboard that runs stays in view
+deny	agent-dashboard item add --headline "$(git push)"
+deny	agent-dashboard item add --headline "`git push`"
+deny	agent-dashboard item add --headline "\\`git push`"
+deny	agent-dashboard item add --headline `git push`
+deny	agent-dashboard item add --headline $(sudo ls)
+deny	agent-dashboard decision add --question - <<EOF<NL>Run $(git push) now?<NL>EOF
+deny	agent-dashboard item add --headline x; git push
+deny	agent-dashboard item add --headline "x"; sudo ls
+deny	agent-dashboard item add --headline "x" && gh pr merge 5
+deny	agent-dashboard item add --headline "x"<NL>agent-dashboard-server sign-out-all
+deny	sudo agent-dashboard item add --headline "x"
+deny	agent-dashboard-server approve "ABCD-EFGH"
+deny	echo 'agent-dashboard "'; git push; echo '"'
+deny	echo agent-dashboard "x"; git push
+deny	cat <<EOF<NL>  EOF<NL>agent-dashboard x "<NL>EOF<NL>git push"
+deny	cat <<'EOF'<NL>agent-dashboard x "<NL>EOF<NL>git push "origin"
+deny	agent-dashboard item show --format "git push" | bash
+deny	bash -c 'agent-dashboard item add --headline "x"; git push'
+deny	eval "$(agent-dashboard item show --format 'git push')"
+deny	bash <(agent-dashboard item show --format "git push")
+deny	agent-dashboard decision add --question - <<EOF | sh<NL>git push<NL>EOF
+
 # An rm target with an unguarded variable trips Claude Code's root-removal prompt, which no hook clears
 allow	rm -rf build/out
 allow	rm -f "${W:?}/${t:?}"
@@ -531,8 +575,19 @@ allow	cat ~/.claude/practices/plans.md
 allow	grep -n Wording ~/.claude/languages/english.md
 allow	python3 - <<'EOF'<NL>import subprocess<NL>subprocess.run(['sed', '-n', '1p', '/home/u/.claude/x'])<NL>EOF
 deny	sed -n '/^#* *Wording/,/^## /p' /home/u/.claude/languages/english.md
-deny	f=/home/u/.claude/projects/p/tool-results/b.txt; sed -n '/^-----$/,$p' $f
 deny	sed -n 1,30p ~/.claude-personal/settings.json
+deny	sed -i s/a/b/ ~/.claude/projects/../settings.json
+deny	sed -n 1p ~/.claude/projects/p/../../settings.json
+deny	sed -n 1p ~/.claude/projects/$f
+deny	sed -n 1p ~/.claude/projects/p/x.jsonl ~/.claude/settings.json
+deny	sed -n 1p ~/.claude/projectsx/settings.json
+
+# Transcripts under a Claude home's projects/ are no configuration
+allow	f=/home/u/.claude/projects/p/tool-results/b.txt; sed -n '/^-----$/,$p' $f
+allow	sed -n 1p ~/.claude/projects/-home-u-git-x/abc.jsonl
+allow	ls ~/.claude/projects | sed -n 3p
+allow	sed -n 1p "$HOME/.claude/projects/-home-u-git-x/subagents/agent-a1.jsonl"
+allow	sed -n 1p ~/.claude-personal/projects/p/*.jsonl
 deny	cat ~/.claude/x | sed -n 1p
 deny	cat ~/.claude/x<NL>sed -n 1p notes.txt
 deny	sed -n 1p ~/.CLAUDE/x

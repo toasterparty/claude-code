@@ -10,7 +10,7 @@ The scripts provided by this repository handle the following (idempotently):
 - Adding of Claude Code to PATH
 - Updating the contents of the user-space claude directory (default: `~/.claude/`) with the files in `claude-code/`
 
-> Note: Install scripts overwrite `CLAUDE.md` and a few user settings.
+> Note: Install scripts replace everything in `~/.claude/` that shares a name with an entry of `claude-code/`, including the whole `skills/`, `hooks/`, and `output-styles/` directories, and overwrite the settings this repository tracks in `settings.json`.
 
 After the first install, the config keeps itself current: each new Claude Code session checks `main` and deploys any newer commit, which takes effect from the following session.
 
@@ -41,6 +41,16 @@ curl -fsSL https://claude.toaster.foo/start-server.sh | bash -s -- --dir ~/git/r
 ```sh
 curl -fsSL https://claude.toaster.foo/start-server.sh | bash -s -- --uninstall [--dir ~/git/repo]
 ```
+
+## Sharing skills
+
+`tools/export-skills.sh` turns skills into standalone folders for someone without this configuration. Each folder carries the shared rules it reads, and every skill it names is exported beside it. It refuses to overwrite a folder it did not write.
+
+```sh
+bash tools/export-skills.sh --skill consult orchestrate refine --out ~/shared-skills
+```
+
+The export fails, naming the file and line, wherever a source file points at something a peer lacks, such as a file it does not carry or the dashboard. Reword the source so a peer can skip the sentence, or add a replacement to `REPLACEMENTS` in the script.
 
 ## Other tips
 

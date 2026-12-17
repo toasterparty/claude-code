@@ -15,8 +15,9 @@ Write,Edit,NotebookEdit	\.py$	-	languages/python.md
 Write,Edit,NotebookEdit	(^|/)fac\.py$	-	languages/fac-py.md
 Write,Edit,NotebookEdit	(\.mk|(^|/)(gnu)?makefile)$	-	languages/make.md
 Write,Edit,NotebookEdit	(\.rs|(^|/)(cargo|\.?clippy)\.toml)$	-	languages/rust.md
-Glob,Grep,Write,Edit,NotebookEdit	(^|/)\.agent(/|$)	-	practices/agent-dir.md
+Glob,Grep,Write,NotebookEdit	(^|/)\.agent(/|$)	-	practices/agent-dir.md
+Edit	(^|/)\.agent(/|$)	(^|/)\.agent/doc/	practices/agent-dir.md
 Write,Edit	(^|/)(agents|claude)\.md$	-	practices/agent-dir.md
 Read,Glob,Grep,Write,Edit	(^|/)\.agent/(reports(/|$)|scratch/([0-9]{8}[a-z]+-|report-)[^/]*\.md$)	-	practices/reports.md
 Read,Glob,Grep,Write,Edit	(^|/)\.agent/git(/|$)	-	practices/scratch-clones.md
-Write,Edit	(^|/)(doc/maintainer|\.agent)/governance\.md$	-	practices/governance.md,practices/governance/template.md
+Write,Edit	(^|/)(doc/maintainer|\.agent)/governance\.md$	-	practices/governance.md

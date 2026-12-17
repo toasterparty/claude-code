@@ -1,7 +1,7 @@
 ---
 name: refine
 description: Refine a slice of this project behind a strengthened test baseline, weighing simplicity against readability, maintainability, modularity, safety, and scale, fixing clear bugs, and raising every other behavior change for review. Best on feature-complete code before review.
-argument-hint: "[scope] [guided|autonomous]"
+argument-hint: "[scope]"
 ---
 
 # Refine
@@ -10,11 +10,15 @@ Target the best implementation of the behavior already there, weighing simplicit
 
 Observable behavior is whatever anything outside the code can see: a public API's results, CLI output and exit codes, file and wire formats, persisted data, error text, side effects, and ordering or timing a caller could notice. Every change made without asking preserves it, however wrong it looks. Step 5 names the two exceptions: a **Harden** move, and a bug with one clear fix.
 
-Every pass writes a report, under `practices/reports.md`: read that file before the first edit, and start the report once scope and mode are resolved, with a subject naming the component where the scope is one.
+Every pass writes a report, under `practices/reports.md`: read that file before the first edit, and start the report once the scope is resolved, with a subject naming the component where the scope is one.
 
-Ask every question this skill puts to the user as a questionnaire, under the questionnaire rule in `output-styles/concise-plus.md`.
+Ask every question this skill puts to the user as a questionnaire, laid out as `practices/questionnaire.md` describes.
 
-## 1. Scope and mode
+## 1. Mode and scope
+
+Mode is whether the pass may stop for the user. Where the pass runs decides it, so never ask for it:
+- **Guided** - in a session with the user at its terminal, who stays on hand to answer questions and review raised items. Interview them at any step where their answer would settle something faster or more surely than you could alone, such as the intent behind odd code, which validation route to take, or whether a bug candidate's behavior is deliberate. Items raised for review still wait for Step 6, so the user answers them together, and Step 6 puts the non-trivial decisions among them through `/consult`
+- **Autonomous** - everywhere else: in a subagent, in a session already unattended, and in one started with nobody at a terminal. The pass ends in its report. Go unattended at once as `Unattended mode` in `practices/decisions.md` describes, saying "going unattended" unless the session already has, and follow it under Step 5's own, stricter rule on behavior changes. Steps 3 and 6 say what changes, and Step 6 what changes again where an orchestrator dispatched the pass
 
 Scope is what this pass may touch. File and directory scope is absolute. Diff scope is loose: the diff plus the neighboring code and files it relates to. Diff a commit against the working tree (`git diff <commit>`), never against `HEAD`, so uncommitted work counts.
 
@@ -25,15 +29,11 @@ Scope given with the invocation is used as-is. Otherwise ask for it, offering th
 - This branch against the base branch: the branch `git symbolic-ref --short refs/remotes/origin/HEAD` names, or `main` where that fails
 - The previous commit, unless `HEAD~1` is the merge base with the base branch, which makes it the branch diff
 
-Mark exactly one option `(Recommended)`: the scope most worth refining now, judged by how much unrefined code it holds and how recently it changed. List it first, then the rest in the order above. Unlike the other questions in this skill, scope always gets a recommendation, because some scope has to be picked and you have already surveyed the candidates.
+Mark exactly one option `(Recommended)`: the scope most worth refining now, judged by how much unrefined code it holds and how recently it changed. List it first, then the rest in the order above. Unlike the other questions in this skill, scope always gets a recommendation, because some scope has to be picked and you have already surveyed the candidates. In autonomous mode, take the scope you would recommend instead of asking.
 
 A scope too large to carry through every step is cut to a slice, and the report's `Scope` section names the rest.
 
 **Always out of scope:** adding features and implementing plans.
-
-Mode is whether the pass may stop for the user. A mode given with the invocation (`guided` or `autonomous`, in any wording) is used as-is. Otherwise ask for it without a recommendation, in the same questionnaire as scope where both are open, offering:
-- **Guided** - the user stays on hand to answer questions and review raised items. Interview them at any step where their answer would settle something faster or more surely than you could alone, such as the intent behind odd code, which validation route to take, or whether a bug candidate's behavior is deliberate. Items raised for review still wait for Step 6, so the user answers them together, and Step 6 puts the non-trivial decisions among them through `/consult`
-- **Autonomous** - the user steps away after the mode question, and the pass ends in its report. Go unattended there as `Unattended mode` in `practices/decisions.md` describes, saying "going unattended" unless the session already has, and follow it under Step 5's own, stricter rule on behavior changes. Steps 3 and 6 say what changes, and Step 6 what changes again where an orchestrator dispatched the pass
 
 ## 2. Load guidance
 
@@ -87,7 +87,7 @@ These moves are where refinement usually hides, not the limit of what is allowed
 - **Delete** - what no caller needs, with the tests, docs, config, and dependencies that only served it
 - **Prune comments** - across the scope, touched or not. A comment survives by warning of a pitfall, recording an expensive-to-learn fact, or giving a why the code cannot say, in one line where possible. Delete the self-evident, what a better name would say, decision history, commented-out code, banners, narration, and docstring text beyond a public API's contract. Where a comment props up unclear code, fix the code instead. Expect comment words to fall by over half on a first sweep
 - **Document** - docs and docstrings tied to the scope, and anything this pass invalidated (a renamed symbol, moved path, changed command): simplify them, align them with the code's vocabulary (or fix the code where the doc's word is better), regroup them so a reader finishes each task in one doc, and fix grammar and stale content outright: a path that no longer exists, a command that fails, a symbol since renamed, a description the behavior contradicts. Verify a correction by running the command or following the path. Where something besides the doc backs its side (a plan, spec, test, commit message, or caller relying on it), the doc is disputed instead, and a disputed doc is a bug
-- **Align** - code with the project's own conventions (its style guide, lint config, and consistent existing practice in verbs and nouns, error handling, structure, file layout, and test style) and, where they are silent, with the user's language files from Step 2. Every departure is a target, and code doing the same job in two ways converges on the project's most mature and common shape. Tests keep asserted inputs and expected values verbatim
+- **Align** - code with the project's own conventions (its style guide, lint config, and consistent existing practice in verbs and nouns, error handling, structure, file layout, and test style) and, where they are silent, with the user's coding standards from Step 2. Every departure is a target, and code doing the same job in two ways converges on the project's most mature and common shape. Tests keep asserted inputs and expected values verbatim
 - **Consolidate** - each fact defined in several places (a constant, default, list, schema, mirrored enum, doc restating code) onto one source of truth, and duplicate logic onto one implementation
 - **Model** - a concept the code spells out ad hoc (scattered literals, parallel lists, flag combinations) into a type, such as an enum, table, or record, so the next case costs one line. Only where the code already repeats the concept, never for a case nobody has asked for. Dependent bools always qualify, and a combination they reach today but the logic never meant is a bug
 - **Harden** - handle a failure mode the code leaves unhandled, and validate untrusted input at its boundary, where no plausible input reaches the failure today and every path that succeeds today stays unchanged. A failure plausible today is a bug
@@ -112,15 +112,15 @@ Raise rather than make, however good:
 - A risky restructure of load-bearing code
 - Work too large for this pass
 
-Except an agent-owned decision: one the project's governance doc or instructions give to the agent, as `practices/decisions.md` defines it, such as a tuning constant or a layout choice. Make that decision yourself, except that guided mode raises a design question in a `Delegated` domain that the user may have an opinion on, since they are there to answer it. Implement it unless it is a risky restructure or too large, and where the user could observe it and might plausibly veto it, as `Decided without asking` in `practices/decisions.md` describes, record it as a call the moment you make it.
+Except an agent-owned decision: one the project's governance doc or instructions give to the agent, as `practices/decisions.md` defines it, such as a tuning constant or a layout choice. Make that decision yourself, except that, where the project sets authority levels, as `practices/governance.md` describes, guided mode raises a design question in a `Delegated` domain that the user may have an opinion on, since they are there to answer it. Implement it unless it is a risky restructure or too large, and where the user could observe it and might plausibly veto it, as `Decided without asking` in `practices/decisions.md` describes, record it as a call the moment you make it.
 
 ## 6. Review
 
-Walk the user through every raised item in one questionnaire, one question per item, bugs and other behavior changes first. Each question explains in plain terms what the code does and why, what is wrong, and the risk. Leave out an item in a domain the project's governance doc sets to `None`: it goes under `Needs your review` as work for the user, as `practices/governance.md` describes, because no agent works in that domain.
+Walk the user through every raised item in one questionnaire, one question per item, bugs and other behavior changes first. Each question explains in plain terms what the code does and why, what is wrong, and the risk. Where the project sets authority levels, as `practices/governance.md` describes, leave out an item in a domain set to `None`: it goes under `Needs your review` as work for the user, because no agent works in that domain.
 
 Options are the item's alternatives, each stating what it changes. Mark one `(Recommended)` and list it first only where it is strongly advisable over the rest, giving the reason, because a mark on a close call steers the user away from a judgment that is theirs. Where there is no real alternative, offer a single `Implement`. Offer no option to skip or drop an item, since the questionnaire's `defer` and `drop` answers already do both. Show a short before/after where the choice is between code shapes.
 
-Hand the items that are non-trivial decisions to one `/consult` through the `Skill` tool instead, before the direct questions, because a bare question carries too little context for them. `practices/decisions.md` defines the line: read it before sorting the items. Its subject lists each item's location and alternatives. Ask an item with a lone `Implement` directly.
+Hand the items that are non-trivial decisions to one `/consult` through the `Skill` tool instead, before the direct questions, because a bare question carries too little context for them. `practices/decisions.md` defines the line: read it before sorting the items. Its subject lists each item's location and alternatives. Where `/consult` is not installed, ask them directly instead, with the context `practices/decisions.md` asks for. Ask an item with a lone `Implement` directly.
 
 Implement what the user chose. An item the user defers goes into the report's `Needs your review`, and one they drop is left undone and unrecorded.
 

@@ -251,7 +251,7 @@ check 1 "$(starts_with_section "$context" "Output of agent-dashboard governance 
 # Prints the context every part settings.json runs loads for a request, one part per line, and fails
 # where a part reaches the cap.
 mapfile -t configured_parts < <(jq -r '.hooks.SessionStart[].hooks[].command
-    | select(startswith("{{SESSION_START}} --context-part ")) | ltrimstr("{{SESSION_START}} --context-part ")' \
+    | select(startswith("{{HOOK:session-start}} --context-part ")) | ltrimstr("{{HOOK:session-start}} --context-part ")' \
     "$TOP_DIR/claude-code/settings.json")
 run_every_context_part() {
     local part context
@@ -291,6 +291,24 @@ check 'languages/common.md' \
     "$(list_loaded_sections "$(run_context_part "{\"source\":\"compact\",\"cwd\":\"$guided\"}" 1)" "$guided" | head -n 1)" 'a compacted main session loads its guidance again'
 check '' "$(run_context_part "{\"source\":\"compact\",\"cwd\":\"$guided\",\"agent_id\":\"a1\"}" 1)" 'a compacted subagent loads no guidance'
 check '' "$(run_context_part "{\"source\":\"resume\",\"cwd\":\"$guided\"}" 1)" 'a resumed session loads nothing'
+
+# guidance-gate matches absolute paths, so a scratch clone's own location triggers guidance too.
+cloned="$plain/.agent/git/cloned"
+git init -q "$cloned"
+check 'practices/agent-dir.md,practices/scratch-clones.md' \
+    "$(list_loaded_sections "$(run_every_context_part "{\"source\":\"startup\",\"cwd\":\"$cloned\"}")" "$cloned" | list_sorted)" \
+    'a scratch clone loads what its location triggers'
+
+# An agent edits the untracked scripts, but not their data or what is in scratch.
+scripted="$plain/scripted"
+mkdir -p "$scripted/.agent/scripts/data/tool" "$scripted/.agent/scratch"
+: > "$scripted/.agent/scripts/tool.py"
+: > "$scripted/.agent/scripts/data/tool/input.rs"
+: > "$scripted/.agent/scratch/draft.c"
+check 'languages/common.md,languages/python.md,practices/agent-dir.md,practices/debugging.md,practices/failures.md,practices/testing.md' \
+    "$(list_loaded_sections "$(run_every_context_part "{\"source\":\"startup\",\"cwd\":\"$scripted\"}")" "$scripted" | list_sorted)" \
+    'a main session loads what its .agent scripts trigger'
+
 check 1 "$(bash "$TOP_DIR/claude-code/hooks/session-start.sh" --context-part 0 </dev/null 2>/dev/null && echo 0 || echo 1)" 'part 0 is rejected'
 check 1 "$(bash "$TOP_DIR/claude-code/hooks/session-start.sh" --part 1 </dev/null 2>/dev/null && echo 0 || echo 1)" 'an unknown argument is rejected'
 

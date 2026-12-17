@@ -9,7 +9,7 @@ disable-model-invocation: true
 
 An agenda falls behind its repo and drifts: a commit finishes an item nobody closes, a wait sits in prose, work nobody wrote down goes missing, a blocker sits below what it blocks, goals multiply. Groom brings one project's agenda back in line, so that sessions working it from the top do what the user wants, and the user's queue holds only what is theirs.
 
-Read `practices/agenda.md` first, then `Run steps`, `Closing a run`, `Goals`, `Order`, and `Reconciling` in `practices/dashboard.md`. This skill applies their rules, and names them rather than restating them.
+Read `practices/agenda.md` first, then `practices/dashboard/run-steps.md`, `practices/dashboard/closing-a-run.md`, `practices/dashboard/goals.md`, `practices/dashboard/order.md`, and `practices/dashboard/reconciling.md`. This skill applies their rules, and names them rather than restating them.
 
 The pass changes the agenda, and the outbox files section 4 names, and nothing else: no tracked file, and nothing under `.agent/` but its report draft and the copies of those files in `scratch/`. The dashboard runs it read-only beside other sessions. The inbox is `/triage`'s: where it holds an untriaged entry, suggest `/triage` at the close. Finished docs are `/tidy`'s: where a finding names a doc in `doc/work/` that serves no open item, suggest `/tidy` there too.
 
@@ -35,8 +35,8 @@ The `Management` level decides the first two:
 
 | Level | Standing | Cheap to reverse |
 | --- | --- | --- |
-| Autonomous or Delegated | Make it | Make it. Record a retype, a split, a goal rename, or the move of an item the user placed as a call with `--domain Management` the moment it is made, and the rest without a record |
-| Supervised | Make it | Propose them all in one veto list, as `Veto lists` in `practices/dashboard.md` describes |
+| Autonomous, Delegated, or unset in a project with no governance doc | Make it | Make it. Record a retype, a split, a goal rename, or the move of an item the user placed as a call with `--domain Management` the moment it is made, and the rest without a record |
+| Supervised | Make it | At a terminal, propose them all in one veto list, as `practices/dashboard/veto-lists.md` describes. A dashboard session makes none: it notes each in a status entry on its item, and lists a goal rename it would make under `Findings left` |
 | None | Add one user task whose steps are the exact commands of every such change, in order | The same |
 
 ## 3. Walk the items
@@ -49,7 +49,7 @@ Take each open item in agenda order, from its `item show`:
 
 ## 4. Look across the agenda
 - **Gaps** - open work no item captures: what the body of a report submitted since the last groom names, a TODO left in a doc, and what the code, docs, or recent history imply. Add what the project plainly calls for. Work it may not want is a candidate question
-- **Refines** - add the refine items the moments in `What to record` call for, a due mark in the findings included, widening an open refine item rather than adding a second. `Earlier reports` in `practices/dashboard.md` says how to tell whether an area changed since its last refine
+- **Refines** - add the refine items the moments in `What to record` call for, a due mark in the findings included, widening an open refine item rather than adding a second. `practices/dashboard/earlier-reports.md` says how to tell whether an area changed since its last refine
 - **Order** - move items so that blockers sit above what they block, work that shares code or verification sits together, and the rest follows importance, as `Order` describes. Item order is never a question to the user, beyond the veto list of a `Supervised` project
 - **Goals** - draft a missing objective as `Goals` describes, and correct one that no longer matches its items, with `goal propose` where the user wrote or accepted it. Rename a goal whose title is over 100 characters. Move an item that serves another goal better. A goal that is not a milestone, as `Goals` defines one, and a goal order that works against the objectives are candidate questions
 - **Stale goals** - a goal whose date has fallen well behind the rest, judged by the other goals' dates and the spacing of recent commits, never by the calendar, since a project can sit idle for months. Whether to keep its items is a candidate question
@@ -59,7 +59,7 @@ Take each open item in agenda order, from its `item show`:
 ## 5. Ask
 Cut the candidates first, as the last paragraph of `## 2. Research` in `skills/consult/SKILL.md` directs: no question whose answer the evidence settles or would not change what is done.
 
-Write each that is left under `Each question` in step 3 of that file and the questionnaire rule in `output-styles/concise-plus.md`, for a user who remembers neither the item nor the code. Ask about the product or the work, never the bookkeeping: not "Close #14 Drop the legacy parser?" but "Does anyone still open save files from before version 2?", opening on what such a player sees today, then what you searched and found, with what each answer gains, costs, and does to the item. Name an item in words, its ID after.
+Write each that is left under `Each question` in step 3 of that file and the layout of `practices/questionnaire.md`, for a user who remembers neither the item nor the code. Ask about the product or the work, never the bookkeeping: not "Close #14 Drop the legacy parser?" but "Does anyone still open save files from before version 2?", opening on what such a player sees today, then what you searched and found, with what each answer gains, costs, and does to the item. Name an item in words, its ID after.
 
 Items share one question only where the same evidence and the same options fit them all, so that one answer settles every one, such as six goals that would all merge into the same milestone. List them in the elaboration, and let the user name exceptions in their own words.
 
@@ -83,7 +83,7 @@ Close as `Closing a run` describes, the closes and the items above already linke
     - > <the user's words, verbatim, wherever they typed the answer rather than picked an option>
 
 ## Findings left
-- #<id>, or <outbox path> <the finding, as `findings` words it> - <why the prose stays>
+- #<id>, G<id>, or <outbox path> <the finding, as `findings` words it> - <why the prose stays>
 ```
 
 In chat, report in a couple of lines how many items the pass closed, added, and changed and what it raised, since those changes are the whole of its work. Leave out the agenda's other counts unless the user's message mentions the agenda, as `Chat reports` in `practices/agenda.md` describes.

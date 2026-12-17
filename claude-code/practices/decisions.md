@@ -1,7 +1,7 @@
 # Decisions for the user
-Put every decision in chat while the user is at the keyboard. In a project on the agent-dashboard, `Decisions` in `practices/agenda.md` says which sessions raise them on the dashboard instead.
+Put every decision in chat while the user is at the keyboard.
 
-In chat, put a non-trivial decision to the user through `/consult`, invoked with the `Skill` tool, never as a bare question, because a bare question carries too little context for it. Ask the rest directly, in a questionnaire under the questionnaire rule in `output-styles/concise-plus.md`. Where `/consult` is not installed, ask every decision directly, giving each the context a non-trivial one needs.
+In chat, put a non-trivial decision to the user through `/consult`, invoked with the `Skill` tool, never as a bare question, because a bare question carries too little context for it. Ask the rest directly, in a questionnaire laid out as `practices/questionnaire.md` describes. Where `/consult` is not installed, ask every decision directly, giving each the context a non-trivial one needs.
 
 A decision is non-trivial when any of these holds:
 - The options differ in behavior a client, user, or operator can observe, such as a reply or error code, an ordering, a timing, a wire format, or a log line, or in a resource budget such as memory, flash, or a task

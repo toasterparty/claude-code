@@ -10,7 +10,28 @@ HOOK_DIR=$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )
 CLAUDE_HOME="$HOOK_DIR/.."
 TRIGGER_TABLE="$HOOK_DIR/guidance-triggers.tsv"
 
+# Claude Code runs the hook of each call in a response as the response streams in, before the result
+# of a sibling call reaches the transcript, so the transcript cannot show that a sibling already
+# carries a file. A marker per session, agent, and file stands in for it: the call that makes the
+# marker carries the text, and a call finding it made names the file in one line. A marker counts for
+# MARKER_TTL_S only, so a file that a compaction later drops is delivered again.
+MARKER_STATE_DIR="$( cd -- "$HOOK_DIR/.." &> /dev/null && pwd )/guidance-gate"
+MARKER_TTL_S=60
+# A session directory goes once nothing in it changed for SESSION_STALE_S, checked at most once per
+# PRUNE_INTERVAL_S. Its markers expired long before.
+PRUNE_INTERVAL_S=3600
+SESSION_STALE_S=3600
+ID_PATTERN='^[A-Za-z0-9_-]+$'
+EPOCH_PATTERN='^[0-9]+$'
+
+# A read breaks no rule, so it passes with the text as context, unless the text would reach the model
+# cut short: Claude Code shows only a preview of a hook's context of HOOK_CONTEXT_MAX_CHARS or more.
+CONTEXT_TOOL='Read'
+HOOK_CONTEXT_MAX_CHARS=10000
+
 REASON_HEADER='This call triggers guidance not yet in context. The full text of each file follows (paths relative to the Claude home directory, beside CLAUDE.md), so no separate read is needed: apply it, then retry this call.'
+CONTEXT_HEADER='This call triggers guidance not yet in context. The full text of each file follows (paths relative to the Claude home directory, beside CLAUDE.md): apply it.'
+REASON_ELSEWHERE='The text of %s came with another call of this response, in its denial or as its context: apply it, then retry this call.'
 
 # Prints each guidance file the call triggers, once, in table order.
 find_triggered_guidance() {
@@ -106,37 +127,129 @@ guidance_in_context() {
     file_holds_guidance <(fork_inherited_lines "$sidechain" "$transcript") "$sentinel" "$pattern"
 }
 
-# Prints the denial reason for the triggered files not yet in context, or nothing when every one is,
-# or is missing from the Claude home.
-build_denial_reason() {
-    local transcript="$1" agent_id="$2" relative text body=''
-    shift 2
+# Prints the epoch a file last changed at, under GNU and BSD stat alike, or fails where it is absent.
+fetch_modified_at() {
+    stat -c %Y -- "$1" 2>/dev/null || stat -f %m -- "$1" 2>/dev/null
+}
+
+# Makes the marker where none stands, or where one stands expired, and fails where another call made
+# it within MARKER_TTL_S, so of concurrent calls exactly one carries the file. A marker that cannot be
+# made at all counts as taken: delivering a file twice costs less than never delivering it.
+try_take_marker() {
+    local path="$1" now="$2" made_at
+    if [[ -e $path ]]; then
+        made_at="$(fetch_modified_at "$path")" || made_at=''
+        if [[ ! $made_at =~ $EPOCH_PATTERN ]] || ((now - made_at >= MARKER_TTL_S)); then
+            rm -f -- "$path"
+        fi
+    fi
+    ( set -o noclobber; : > "$path" ) 2>/dev/null && return 0
+    [[ ! -e $path ]]
+}
+
+# Removes stale session directories, at most once per PRUNE_INTERVAL_S. A directory's last change is the
+# newest time of it and its agent directories, which change as markers come and go.
+remove_stale_sessions() {
+    local now="$1" sessions_dir="$MARKER_STATE_DIR/sessions" pruned_at modified_at entry id
+    local -A newest=()
+    pruned_at="$(cat -- "$MARKER_STATE_DIR/pruned_at" 2>/dev/null)" || pruned_at=''
+    if [[ $pruned_at =~ $EPOCH_PATTERN ]] && ((now - pruned_at < PRUNE_INTERVAL_S)); then
+        return 0
+    fi
+    [[ -d $sessions_dir ]] || return 0
+    { printf '%s\n' "$now" > "$MARKER_STATE_DIR/pruned_at"; } 2>/dev/null || return 0
+    while read -r modified_at entry; do
+        id="${entry%%/*}"
+        modified_at="${modified_at%.*}"
+        [[ $id =~ $ID_PATTERN && -d $sessions_dir/$id ]] || continue
+        if ((modified_at > ${newest[$id]:-0})); then
+            newest[$id]=$modified_at
+        fi
+    done < <(find "$sessions_dir" -mindepth 1 -maxdepth 2 -printf '%T@ %P\n' 2>/dev/null)
+    for id in "${!newest[@]}"; do
+        ((now - newest[$id] >= SESSION_STALE_S)) || continue
+        rm -rf -- "${sessions_dir:?}/${id:?}"
+    done
+}
+
+# Prints the directory of the calling context's markers, made if absent, or nothing where the request
+# names no usable session, which leaves every call to carry its files.
+ensure_marker_dir() {
+    local session_id="$1" agent_id="${2:-main}" now="$3" dir
+    [[ $session_id =~ $ID_PATTERN && $agent_id =~ $ID_PATTERN ]] || return 0
+    remove_stale_sessions "$now"
+    dir="$MARKER_STATE_DIR/sessions/$session_id/$agent_id"
+    mkdir -p -- "$dir" 2>/dev/null || true
+    printf '%s' "$dir"
+}
+
+# Sets GUIDANCE_BODY to the text of each triggered file not yet in context that this call carries, and
+# GUIDANCE_ELSEWHERE to each such file another call of the response carries. A file missing from the
+# Claude home is skipped.
+build_guidance() {
+    local transcript="$1" agent_id="$2" marker_dir="$3" now="$4" relative text
+    shift 4
+    GUIDANCE_BODY=''
+    GUIDANCE_ELSEWHERE=()
 
     for relative in "$@"; do
         text="$(cat -- "$CLAUDE_HOME/$relative" 2>/dev/null)" || continue
         if guidance_in_context "$transcript" "$agent_id" "$(calc_sentinel "$text")" "$(calc_read_pattern "$relative")"; then
             continue
         fi
-        body+=$'\n\n'"File: $relative"$'\n\n'"$text"
+        if [[ -n $marker_dir ]] && ! try_take_marker "$marker_dir/${relative//\//--}" "$now"; then
+            GUIDANCE_ELSEWHERE+=("$relative")
+            continue
+        fi
+        GUIDANCE_BODY+=$'\n\n'"File: $relative"$'\n\n'"$text"
     done
-    [[ -n $body ]] || return 0
-    printf '%s%s' "$REASON_HEADER" "$body"
+}
+
+# Prints the denial reason for what build_guidance found, or nothing when it found nothing.
+build_denial_reason() {
+    local reason='' files
+    if [[ -n $GUIDANCE_BODY ]]; then
+        reason="$REASON_HEADER$GUIDANCE_BODY"
+    fi
+    if [[ ${#GUIDANCE_ELSEWHERE[@]} -gt 0 ]]; then
+        printf -v files '%s, ' "${GUIDANCE_ELSEWHERE[@]}"
+        printf -v files "$REASON_ELSEWHERE" "${files%, }"
+        reason="${reason:+$reason$'\n\n'}$files"
+    fi
+    printf '%s' "$reason"
 }
 
 main() {
     command -v jq >/dev/null 2>&1 || { echo "Error: 'jq' not found" >&2; exit 1; }
 
-    local request tool path transcript agent_id reason
+    local request tool path transcript agent_id session_id marker_dir now context reason
     local -a triggered
     request="$(cat)"
     tool="$(printf '%s' "$request" | jq -r '.tool_name // ""')"
+    tool="${tool%$'\r'}"
     path="$(printf '%s' "$request" | jq -r '.tool_input | .file_path // .notebook_path // .path // ""')"
-    mapfile -t triggered < <(find_triggered_guidance "${tool%$'\r'}" "${path%$'\r'}")
+    mapfile -t triggered < <(find_triggered_guidance "$tool" "${path%$'\r'}")
     [[ ${#triggered[@]} -gt 0 ]] || return 0
 
     transcript="$(printf '%s' "$request" | jq -r '.transcript_path // ""')"
     agent_id="$(printf '%s' "$request" | jq -r '.agent_id // ""')"
-    reason="$(build_denial_reason "${transcript%$'\r'}" "${agent_id%$'\r'}" "${triggered[@]}")"
+    agent_id="${agent_id%$'\r'}"
+    session_id="$(printf '%s' "$request" | jq -r '.session_id // ""')"
+    printf -v now '%(%s)T' -1
+    marker_dir="$(ensure_marker_dir "${session_id%$'\r'}" "$agent_id" "$now")"
+    build_guidance "${transcript%$'\r'}" "$agent_id" "$marker_dir" "$now" "${triggered[@]}"
+
+    # No permissionDecision, so the read still meets every permission check it would have met.
+    if [[ $tool == "$CONTEXT_TOOL" ]]; then
+        [[ -n $GUIDANCE_BODY ]] || return 0
+        context="$CONTEXT_HEADER$GUIDANCE_BODY"
+        if [[ ${#context} -lt $HOOK_CONTEXT_MAX_CHARS ]]; then
+            jq -cn --arg context "$context" '{hookSpecificOutput: {hookEventName: "PreToolUse", additionalContext: $context}}'
+            return
+        fi
+    fi
+
+    reason="$(build_denial_reason)"
     [[ -n $reason ]] || return 0
     jq -cn --arg reason "$reason" \
         '{hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: $reason}}'

@@ -1,0 +1,2 @@
+# Veto lists
+A batch of small proposed changes only the user can settle is offered for veto in chat only: one question, "Would you like to veto any of the following?", one option per proposal saying what it changes and where, and a last option `None of the above`. The session ends its turn on it and applies the answer itself. A dashboard session raises no veto list. It makes each change the evidence proves, and leaves each of the rest with a status entry saying what was proposed and what evidence would settle it.

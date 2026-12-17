@@ -127,6 +127,10 @@ WHOLE_DIRECTORY_RM_PATTERN="$WORD_START"'rm[[:blank:]]([^;&|)]*[[:blank:]/])?\*/
 # sed can write through -i or a w command, so a sed reaching a Claude home counts as an edit of it.
 SED_PATTERN="$WORD_START"'sed'"$WORD_END"
 CLAUDE_HOME_PATTERN='\.claude'
+# A transcript under projects/ is read by audits, and is no Claude Code configuration. A component may
+# not open with a dot nor hold an expansion, so ../settings.json or $f cannot climb out of projects/.
+CLAUDE_PROJECTS_COMPONENT='[^./\\[:space:];&|<>"'"'"'`$()][^/\\[:space:];&|<>"'"'"'`$()]*'
+CLAUDE_PROJECTS_PATTERN='\.claude[[:alnum:]_-]*[/\\]projects([/\\]+'"$CLAUDE_PROJECTS_COMPONENT"')*[/\\]*([[:space:];&|<>"'"'"'`)]|$)'
 
 # No settings.json rule backs this check: any Read deny rule turns a command whose paths cannot be
 # resolved up front, like a leading cd or a recursive grep, into a prompt nobody answers unattended.
@@ -183,6 +187,28 @@ HEREDOC_OPENER_PREFIX="^<<-?['\"]?"
 COMMAND_SUBSTITUTION_PATTERN='[$][(]|`'
 HEREDOC_DATA_CONSUMERS='(^|[^[:alnum:]_-])(cat|tee|python[0-9.]*|node|perl|ruby)([^[:alnum:]_-]|$)'
 HEREDOC_SHELL_WORDS='(^|[^[:alnum:]_.-])('"$SHELL_COMMAND_WORDS"'|ssh|eval|source)([^[:alnum:]_.-]|$)'
+
+# Text handed to agent-dashboard as a quoted argument or a heredoc body is data to it, so a headline or
+# a context naming git push or sudo is no call. The command is read token by token from its start, so
+# each quote ends where the shell ends it. Wherever the reading cannot follow the shell, as at a command
+# substitution inside double quotes, an ANSI-C quote, or a word that runs text as code, every quoted
+# argument stays in view.
+DASHBOARD_PROGRAM_PATTERN='^([^/\\]*[/\\])*agent-dashboard(\.exe)?$'
+DASHBOARD_OPAQUE_WORD_PATTERN='^([^/\\]*[/\\])*('"$GIT_EXEC_WORDS"'|source|\.|alias|function)(\.exe)?$'
+# Words after which the next word is still a command name.
+COMMAND_PREFIX_WORD_PATTERN='^(!|if|then|else|elif|do|while|until|time|\{|[A-Za-z_][A-Za-z0-9_]*=.*)$'
+SHELL_BLANK=$'^[ \t\r]+'
+SHELL_COMMENT=$'^#[^\n]*'
+SHELL_SUBSTITUTION='^(\$\(|`|[<>]\()'
+SHELL_HEREDOC=$'^<<(-?)[ \t]*(\'[A-Za-z_][A-Za-z0-9_]*\'|"[A-Za-z_][A-Za-z0-9_]*"|\\\\?[A-Za-z_][A-Za-z0-9_]*)'
+SHELL_NUMBERED_HEREDOC='^[0-9]+<<'
+SHELL_REDIRECT='^([0-9]*(<<<|>>|<>|>\||>&|<&|>|<)|&>>|&>)'
+SHELL_OPERATOR='^(&&|\|\||;;|[;&|()])'
+SHELL_SINGLE_QUOTED=$'^\'[^\']*\''
+SHELL_DOUBLE_QUOTED='^"([^"\\]|\\.)*"'
+SHELL_ESCAPE='^\\.'
+SHELL_ANSI_QUOTE=$'^\\$[\'"]'
+SHELL_WORD_CHARS=$'^[^ \t\r\n\f\v;&|()<>`$"\'\\\\]+'
 
 # gh is inverted: only these read-only shapes pass, everything else is a denial.
 GH_PROGRAM='[Gg][Hh]'"$EXE_SUFFIX"'[[:space:]]+'
@@ -310,6 +336,142 @@ strip_data_heredocs() {
     '
 }
 
+# Moves one word from SCAN_REST to SCAN_TEXT, its quoted parts cut to "" when it is an argument of
+# agent-dashboard, and sets SCAN_WORD to the word as written and SCAN_WORD_IS_PLAIN to whether it has
+# no quoted or escaped part. Fails where the word holds a shape the scan cannot follow.
+scan_word() {
+    local is_argument="$1" piece unescaped is_quoted
+    SCAN_WORD=''
+    SCAN_WORD_IS_PLAIN=1
+    while [[ -n $SCAN_REST ]]; do
+        is_quoted=0
+        if [[ $SCAN_REST =~ $SHELL_SINGLE_QUOTED ]]; then
+            piece="${BASH_REMATCH[0]}"
+            is_quoted=1
+        elif [[ $SCAN_REST =~ $SHELL_DOUBLE_QUOTED ]]; then
+            piece="${BASH_REMATCH[0]}"
+            # A substitution can hold quotes of its own, at which this scan would end the string.
+            unescaped="${piece//\\?/}"
+            [[ $unescaped != *'$('* && $unescaped != *'`'* ]] || return 1
+            is_quoted=1
+        elif [[ $SCAN_REST =~ $SHELL_ANSI_QUOTE ]]; then
+            return 1
+        elif [[ $SCAN_REST == '$('* ]]; then
+            break
+        elif [[ $SCAN_REST =~ $SHELL_ESCAPE ]]; then
+            piece="${BASH_REMATCH[0]}"
+            SCAN_WORD_IS_PLAIN=0
+        elif [[ $SCAN_REST == '$'* ]]; then
+            piece='$'
+        elif [[ $SCAN_REST =~ $SHELL_WORD_CHARS ]]; then
+            piece="${BASH_REMATCH[0]}"
+        else
+            break
+        fi
+        SCAN_REST="${SCAN_REST:${#piece}}"
+        SCAN_WORD+="$piece"
+        if ((is_quoted)); then
+            SCAN_WORD_IS_PLAIN=0
+            ((is_argument)) && piece='""'
+        fi
+        SCAN_TEXT+="$piece"
+    done
+    [[ -n $SCAN_WORD ]]
+}
+
+# Moves a heredoc body and its closing line from SCAN_REST to SCAN_TEXT, leaving out the body of one
+# fed to agent-dashboard. Fails where the body never closes, or where it runs a substitution.
+scan_heredoc_body() {
+    local delimiter="$1" strips_tabs="$2" is_data="$3" is_quoted="$4" line candidate body=''
+    while [[ -n $SCAN_REST ]]; do
+        line="${SCAN_REST%%$'\n'*}"
+        SCAN_REST="${SCAN_REST:${#line}}"
+        SCAN_REST="${SCAN_REST#$'\n'}"
+        candidate="$line"
+        if [[ -n $strips_tabs ]]; then
+            while [[ $candidate == $'\t'* ]]; do
+                candidate="${candidate:1}"
+            done
+        fi
+        if [[ $candidate == "$delimiter" ]]; then
+            if [[ $is_data == 1 && -z $is_quoted && $body =~ $COMMAND_SUBSTITUTION_PATTERN ]]; then
+                return 1
+            fi
+            [[ $is_data == 1 ]] || SCAN_TEXT+="$body"
+            SCAN_TEXT+="$line"$'\n'
+            return 0
+        fi
+        body+="$line"$'\n'
+    done
+    return 1
+}
+
+# Sets SCAN_TEXT to the command with every quoted argument and heredoc body of an agent-dashboard
+# command cut, or fails where the command holds a shape the scan cannot follow.
+cut_dashboard_data() {
+    local token bare is_command=1 is_dashboard=0 follows_program=0
+    local delimiter='' strips_tabs='' is_quoted='' is_heredoc_data=0
+    SCAN_REST="$1"
+    SCAN_TEXT=''
+    while [[ -n $SCAN_REST ]]; do
+        if [[ $SCAN_REST =~ $SHELL_BLANK ]]; then
+            token="${BASH_REMATCH[0]}"
+            SCAN_REST="${SCAN_REST:${#token}}"
+            SCAN_TEXT+="$token"
+            continue
+        fi
+
+        if [[ $SCAN_REST == $'\n'* ]]; then
+            token=$'\n'
+            is_command=1 is_dashboard=0
+            if [[ -n $delimiter ]]; then
+                SCAN_REST="${SCAN_REST:1}"
+                SCAN_TEXT+="$token"
+                scan_heredoc_body "$delimiter" "$strips_tabs" "$is_heredoc_data" "$is_quoted" || return 1
+                delimiter=''
+                follows_program=0
+                continue
+            fi
+        elif [[ $SCAN_REST =~ $SHELL_HEREDOC ]]; then
+            [[ -z $delimiter ]] || return 1
+            token="${BASH_REMATCH[0]}"
+            strips_tabs="${BASH_REMATCH[1]}"
+            is_quoted="${BASH_REMATCH[2]//[!\'\"\\]/}"
+            delimiter="${BASH_REMATCH[2]//[\'\"\\]/}"
+            is_heredoc_data=$is_dashboard
+        elif [[ $SCAN_REST == '<<'[!\<]* || $SCAN_REST =~ $SHELL_NUMBERED_HEREDOC ]]; then
+            return 1
+        elif [[ $SCAN_REST =~ $SHELL_SUBSTITUTION ]]; then
+            token="${BASH_REMATCH[0]}"
+            [[ $token != [\<\>]\( ]] || return 1
+            is_command=1 is_dashboard=0
+        elif [[ $SCAN_REST =~ $SHELL_REDIRECT ]]; then
+            token="${BASH_REMATCH[0]}"
+        elif [[ $SCAN_REST =~ $SHELL_OPERATOR ]]; then
+            token="${BASH_REMATCH[0]}"
+            # A function named agent-dashboard runs whatever its body says with the arguments.
+            [[ $token != '(' || $follows_program == 0 ]] || return 1
+            is_command=1 is_dashboard=0
+        elif [[ $SCAN_REST =~ $SHELL_COMMENT ]]; then
+            token="${BASH_REMATCH[0]}"
+        else
+            scan_word "$is_dashboard" || return 1
+            bare="${SCAN_WORD//[\'\"\\]/}"
+            [[ ! ${bare,,} =~ $DASHBOARD_OPAQUE_WORD_PATTERN ]] || return 1
+            follows_program=0
+            if ((is_command)) && [[ $SCAN_WORD_IS_PLAIN == 1 && ${SCAN_WORD,,} =~ $DASHBOARD_PROGRAM_PATTERN ]]; then
+                is_dashboard=1 follows_program=1
+            fi
+            [[ $SCAN_WORD =~ $COMMAND_PREFIX_WORD_PATTERN ]] || is_command=0
+            continue
+        fi
+        follows_program=0
+        SCAN_REST="${SCAN_REST:${#token}}"
+        SCAN_TEXT+="$token"
+    done
+    [[ -z $delimiter ]]
+}
+
 backgrounds() {
     local command_text="$1"
 
@@ -398,9 +560,18 @@ gate_decision() {
         return
     fi
 
-    local git_text=$command_text
-    if [[ ${command_text,,} == *.agent* ]]; then
-        git_text="$(printf '%s' "$command_text" | sed -E "s#$GIT_SCRATCH_PATTERN#\1$GIT_SCRATCH_MARKER #g")"
+    # PowerShell reads quotes and escapes otherwise, so only a shell's command is scanned.
+    local data_text=$command_text
+    if [[ $tool_name != PowerShell && ${raw_text,,} == *agent-dashboard* ]] && cut_dashboard_data "$raw_text"; then
+        data_text=$SCAN_TEXT
+        if [[ $data_text == *'<<'* ]]; then
+            data_text="$(strip_data_heredocs "$data_text")"
+        fi
+    fi
+
+    local git_text=$data_text
+    if [[ ${data_text,,} == *.agent* ]]; then
+        git_text="$(printf '%s' "$data_text" | sed -E "s#$GIT_SCRATCH_PATTERN#\1$GIT_SCRATCH_MARKER #g")"
     fi
 
     if [[ $git_text == *[\"\']* ]] && ! matches "$git_text" "$PIPED_SHELL_PATTERN"; then
@@ -465,7 +636,7 @@ gate_decision() {
         return
     fi
 
-    if ! gh_invocations_permitted "$command_text"; then
+    if ! gh_invocations_permitted "$data_text"; then
         GATE_DECISION=deny
         GATE_REASON=$REASON_GH
         return
@@ -487,7 +658,8 @@ gate_decision() {
         return
     fi
 
-    if matches_ci "$command_text" "$CLAUDE_HOME_PATTERN" && matches_ci "$command_text" "$SED_PATTERN"; then
+    if matches_ci "$command_text" "$CLAUDE_HOME_PATTERN" && matches_ci "$command_text" "$SED_PATTERN" &&
+        matches_ci "$(printf '%s' "$command_text" | sed -E "s#$CLAUDE_PROJECTS_PATTERN# #g")" "$CLAUDE_HOME_PATTERN"; then
         GATE_DECISION=deny
         GATE_REASON=$REASON_SED
         return

@@ -29,7 +29,7 @@ function Write-Fixture($path, $text) {
 function New-Payload($root) {
     Write-Fixture (Join-Path $root 'CLAUDE.md') "rules`n"
     Write-Fixture (Join-Path (Join-Path $root 'hooks') 'session-start.ps1') "new hook`n"
-    Write-Fixture (Join-Path $root 'settings.json') "{`"hooks`":{`"start`":`"{{SESSION_START}}`",`"part`":`"{{SESSION_START}} --context-part 2`"},`"tracked`":`"new`"}`n"
+    Write-Fixture (Join-Path $root 'settings.json') "{`"hooks`":{`"start`":`"{{HOOK:session-start}}`",`"part`":`"{{HOOK:session-start}} --context-part 2`"},`"tracked`":`"new`"}`n"
 }
 
 function Invoke-Deploy($source, $home_, $commit = $Commit) {
@@ -59,6 +59,15 @@ try {
     Test-Case $expectedStart (Get-Content -Raw (Join-Path $home_ 'settings.json') | ConvertFrom-Json).hooks.start 'a hook placeholder resolves to its script in the home'
     Test-Case "$expectedStart --context-part 2" (Get-Content -Raw (Join-Path $home_ 'settings.json') | ConvertFrom-Json).hooks.part 'a hook placeholder keeps the arguments after it'
 
+    # The tracked settings name only hooks the payload ships.
+    $home_ = Join-Path $fixtureDir 'tracked'
+    Test-Case 'ok' (Invoke-Deploy (Join-Path $TopDir 'claude-code') $home_) 'the tracked payload deploys'
+    $settingsText = Read-Text (Join-Path $home_ 'settings.json')
+    Test-Case $false $settingsText.Contains('{{') 'every tracked placeholder resolves'
+    $commands = @(($settingsText | ConvertFrom-Json).hooks.PSObject.Properties | ForEach-Object { $_.Value.hooks.command })
+    $missingHooks = @($commands | Where-Object { $_.StartsWith('powershell ') -and -not (Test-Path -LiteralPath $_.Split('"')[1] -PathType Leaf) })
+    Test-Case '' ($missingHooks -join ' ') 'every tracked hook command names a deployed script'
+
     # A redeploy replaces each payload entry whole and keeps everything else of the user's.
     $home_ = Join-Path $fixtureDir 'existing'
     Write-Fixture (Join-Path (Join-Path $home_ 'hooks') 'removed-hook.ps1') "stale`n"
@@ -70,22 +79,59 @@ try {
     $settings = Get-Content -Raw (Join-Path $home_ 'settings.json') | ConvertFrom-Json
     Test-Case 'new kept' "$($settings.tracked) $($settings.mine)" 'tracked settings win and user settings are kept'
 
-    # The statusLine an earlier deploy registered for the retired status-line hook goes, and one the user wrote stays.
-    $home_ = Join-Path $fixtureDir 'retired-status-line'
-    Write-Fixture (Join-Path $home_ 'settings.json') '{"statusLine":{"type":"command","command":"powershell -File \"C:\\Users\\u\\.claude\\hooks\\status-line.ps1\""},"mine":"kept"}'
-    Test-Case 'ok' (Invoke-Deploy $payload $home_) 'a home with the retired status line deploys'
-    $settings = Get-Content -Raw (Join-Path $home_ 'settings.json') | ConvertFrom-Json
-    Test-Case 'False kept' "$($null -ne $settings.PSObject.Properties['statusLine']) $($settings.mine)" 'the retired status line is dropped and other settings are kept'
-    $home_ = Join-Path $fixtureDir 'own-status-line'
+    # The tracked payload registers its status line in place of any other.
+    $home_ = Join-Path $fixtureDir 'status-line'
     Write-Fixture (Join-Path $home_ 'settings.json') '{"statusLine":{"type":"command","command":"my-line.ps1"}}'
-    Test-Case 'ok' (Invoke-Deploy $payload $home_) 'a home with its own status line deploys'
-    Test-Case 'my-line.ps1' (Get-Content -Raw (Join-Path $home_ 'settings.json') | ConvertFrom-Json).statusLine.command 'a status line the user wrote is kept'
+    Test-Case 'ok' (Invoke-Deploy (Join-Path $TopDir 'claude-code') $home_) 'the tracked payload deploys'
+    $expectedLine = 'powershell -NoProfile -NonInteractive -File "{0}"' -f (Join-Path (Join-Path $home_ 'hooks') 'status-line.ps1')
+    Test-Case $expectedLine (Get-Content -Raw (Join-Path $home_ 'settings.json') | ConvertFrom-Json).statusLine.command 'the tracked status line runs the deployed hook'
 
     # A settings.json the deploy cannot parse is left as it was.
     $home_ = Join-Path $fixtureDir 'bad-settings'
     Write-Fixture (Join-Path $home_ 'settings.json') 'not json'
     Test-Case 'ok' (Invoke-Deploy $payload $home_) 'a home with invalid settings deploys'
     Test-Case 'not json' (Read-Text (Join-Path $home_ 'settings.json')) 'invalid settings are left untouched'
+
+    # An empty settings.json counts as one with no settings.
+    $home_ = Join-Path $fixtureDir 'empty-settings'
+    Write-Fixture (Join-Path $home_ 'settings.json') ''
+    Test-Case 'ok' (Invoke-Deploy $payload $home_) 'a home with an empty settings.json deploys'
+    Test-Case 'new' (Get-Content -Raw (Join-Path $home_ 'settings.json') | ConvertFrom-Json).tracked 'an empty settings.json gets the tracked settings'
+
+    # Hooks run from any directory, so a relative home still yields absolute commands.
+    Push-Location -LiteralPath $fixtureDir
+    try { Test-Case 'ok' (Invoke-Deploy $payload 'relative') 'a relative home deploys' }
+    finally { Pop-Location }
+    $home_ = Join-Path $fixtureDir 'relative'
+    $expectedStart = 'powershell -NoProfile -NonInteractive -File "{0}"' -f (Join-Path (Join-Path $home_ 'hooks') 'session-start.ps1')
+    Test-Case $expectedStart (Get-Content -Raw (Join-Path $home_ 'settings.json') | ConvertFrom-Json).hooks.start 'a relative home resolves hook placeholders to absolute paths'
+
+    # A deploy that stops between moving an entry out and its replacement in puts the old entry back.
+    $home_ = Join-Path $fixtureDir 'stopped'
+    Write-Fixture (Join-Path (Join-Path $home_ 'hooks') 'old-hook.ps1') "old`n"
+    # The deploy script finds this function ahead of the cmdlet.
+    function Move-Item($LiteralPath, $Destination) {
+        if ($LiteralPath -match '[/\\]new[/\\]hooks$') { throw 'stopped' }
+        Microsoft.PowerShell.Management\Move-Item -LiteralPath $LiteralPath -Destination $Destination
+    }
+    Test-Case 'failed' (Invoke-Deploy $payload $home_) 'a stopped deploy fails'
+    Remove-Item -LiteralPath Function:\Move-Item
+    Test-Case './old-hook.ps1 ' (Get-Entries (Join-Path $home_ 'hooks')) 'a stopped deploy puts the old entry back'
+
+    # A killed deploy cannot remove its work directory, so the next deploy does.
+    $home_ = Join-Path $fixtureDir 'orphaned'
+    Write-Fixture (Join-Path (Join-Path (Join-Path $home_ '.deploy-work') 'old') 'CLAUDE.md') "old`n"
+    Test-Case 'ok' (Invoke-Deploy $payload $home_) 'a home with a killed deploy work directory deploys'
+    Test-Case './.deployed-commit ./CLAUDE.md ./hooks ./hooks/session-start.ps1 ./settings.json ' (Get-Entries $home_) 'a killed deploy work directory is removed'
+
+    # Every placeholder the tracked settings.json uses has to resolve to a hook the payload ships.
+    $home_ = Join-Path $fixtureDir 'tracked'
+    Test-Case 'ok' (Invoke-Deploy (Join-Path $TopDir 'claude-code') $home_) 'the tracked payload deploys'
+    $deployedSettings = Read-Text (Join-Path $home_ 'settings.json')
+    Test-Case '' ([regex]::Matches($deployedSettings, '\{\{[^}]*\}\}') -join ' ') 'no placeholder in the tracked settings stays unresolved'
+    $commands = ($deployedSettings | ConvertFrom-Json).hooks.PSObject.Properties.Value.hooks.command
+    $scripts = $commands | ForEach-Object { if ($_ -match '^powershell .*-File "([^"]*)"') { $Matches[1] } } | Sort-Object -Unique
+    Test-Case '' (@($scripts | Where-Object { -not (Test-Path -LiteralPath $_) }) -join ' ') 'every hook script the tracked settings run is deployed'
 
     # A lock another deploy holds blocks the deploy, until it is old enough to be a killed deploy's.
     $home_ = Join-Path $fixtureDir 'locked'

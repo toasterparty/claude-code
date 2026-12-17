@@ -5,13 +5,12 @@
 #
 # Every change here is mirrored in deploy-config.ps1, and test/run-deploy-config-tests.* must pass on both.
 set -euo pipefail
-shopt -s nullglob
+shopt -s nullglob dotglob
 
 LOCK_NAME='.deploy.lock'
+WORK_DIR_NAME='.deploy-work'
 STAMP_NAME='.deployed-commit'
 SETTINGS_NAME='settings.json'
-# Matches the command of the statusLine entry that earlier deploys registered.
-RETIRED_STATUS_LINE_PATTERN='hooks[/\\]status-line\.(sh|ps1)'
 LOCK_WAIT_S=10
 # A deploy takes well under a second, so a lock this old belongs to a deploy that was killed.
 STALE_LOCK_MIN=2
@@ -44,92 +43,113 @@ parse_args() {
     [[ -n $claude_dir ]] || fail '--claude-dir is required'
 }
 
+# Hook commands need an absolute path, since a hook runs in its session's directory.
+ensure_claude_dir() {
+    mkdir -p "$claude_dir"
+    claude_dir="$(cd -- "$claude_dir" && pwd)"
+    [[ -w $claude_dir ]] || fail "$claude_dir is not writable"
+}
+
+# noclobber makes the redirect an exclusive create, so only one deploy wins the file.
+try_create() {
+    (set -o noclobber; : > "$1") 2>/dev/null
+}
+
+# Removes the lock a killed deploy left, and fails where there is none. Only the deploy that creates
+# the guard may check and remove, or a slower one would remove the lock a faster one has since taken.
+try_remove_stale_lock() {
+    local lock="$1" guard="$1.takeover" status=1
+    try_create "$guard" || return "$status"
+    if [[ -n $(find "$lock" -maxdepth 0 -mmin "+$STALE_LOCK_MIN" 2>/dev/null) ]]; then
+        rm -f "$lock" && status=0
+    fi
+    rm -f "$guard"
+    return "$status"
+}
+
 take_lock() {
-    local waited_s=0
-    # noclobber makes the redirect an exclusive create, so only one deploy wins the lock.
-    until (set -o noclobber; : > "$claude_dir/$LOCK_NAME") 2>/dev/null; do
-        if [[ -n $(find "$claude_dir/$LOCK_NAME" -maxdepth 0 -mmin "+$STALE_LOCK_MIN" 2>/dev/null) ]]; then
-            rm -f "$claude_dir/$LOCK_NAME"
-            continue
-        fi
-        (( waited_s < LOCK_WAIT_S )) || fail "$claude_dir/$LOCK_NAME held by another deploy for ${LOCK_WAIT_S}s"
+    local waited_s=0 lock="$claude_dir/$LOCK_NAME"
+    until try_create "$lock"; do
+        try_remove_stale_lock "$lock" && continue
+        (( waited_s < LOCK_WAIT_S )) || fail "$lock held by another deploy for ${LOCK_WAIT_S}s"
         sleep 1
         waited_s=$((waited_s + 1))
     done
-    lock_path="$claude_dir/$LOCK_NAME"
+    lock_path="$lock"
 }
 
 cleanup() {
-    [[ -n $work_dir ]] && rm -rf "$work_dir"
-    [[ -n $lock_path ]] && rm -f "$lock_path"
-    return 0
+    if [[ -n $work_dir ]]; then
+        restore_entries
+        rm -rf "$work_dir"
+    fi
+    [[ -z $lock_path ]] || rm -f "$lock_path"
 }
 
 # Copies every payload entry but settings.json into a work directory inside the Claude home, where a
-# rename into place stays on one filesystem and so cannot degrade into a copy.
+# rename into place stays on one filesystem and so cannot degrade into a copy. The lock makes the
+# directory this deploy's alone, so one already there is left from a killed deploy.
 stage_payload() {
     local entry
-    work_dir="$(mktemp -d "$claude_dir/.deploy-XXXXXX")"
-    mkdir "$work_dir/new" "$work_dir/old"
-    for entry in "$source_dir"/* "$source_dir"/.[!.]*; do
+    work_dir="$claude_dir/$WORK_DIR_NAME"
+    rm -rf "$work_dir"
+    mkdir -p "$work_dir/new" "$work_dir/old"
+    for entry in "$source_dir"/*; do
         [[ $(basename "$entry") == "$SETTINGS_NAME" ]] && continue
         cp -R "$entry" "$work_dir/new/"
     done
 }
 
-# Replaces each Claude home entry the payload owns, moving the old one aside first and back on failure.
+# Replaces each Claude home entry the payload owns, moving the old one aside first.
 swap_entries() {
     local staged name dest
-    for staged in "$work_dir/new"/* "$work_dir/new"/.[!.]*; do
+    for staged in "$work_dir/new"/*; do
         name="$(basename "$staged")"
         dest="$claude_dir/$name"
         if [[ -e $dest || -L $dest ]]; then
             mv "$dest" "$work_dir/old/$name"
         fi
-        if ! mv "$staged" "$dest"; then
-            [[ -e $work_dir/old/$name ]] && mv "$work_dir/old/$name" "$dest"
-            fail "could not move $name into $claude_dir"
-        fi
+        mv "$staged" "$dest" || fail "could not move $name into $claude_dir"
     done
 }
 
-# Hook commands need an absolute path, which only exists once the Claude home is known,
-# so the tracked settings.json carries a placeholder instead, which arguments may follow. The
-# agent-dashboard hook names the binary where the dashboard's install-and-add line puts it
-# (~/.local/bin), the same for every Claude home of the user.
+# Puts back each entry a stopped swap moved aside and did not replace. Without hooks/, the session-start
+# hook could not repair the home at the next session.
+restore_entries() {
+    local old dest
+    for old in "$work_dir/old"/*; do
+        dest="$claude_dir/$(basename "$old")"
+        [[ -e $dest || -L $dest ]] || mv "$old" "$dest"
+    done
+}
+
+# The tracked settings.json names each hook by a placeholder, which arguments may follow, because the
+# Claude home is known only here: {{HOOK:<name>}} runs hooks/<name>.sh. The agent-dashboard hook names
+# the binary where the dashboard's install-and-add line puts it (~/.local/bin), the same for every
+# Claude home of the user.
 resolve_hook_placeholders() {
-    jq --arg permission_gate "bash \"$claude_dir/hooks/permission-gate.sh\"" \
-        --arg guidance_gate "bash \"$claude_dir/hooks/guidance-gate.sh\"" \
-        --arg session_start "bash \"$claude_dir/hooks/session-start.sh\"" \
-        --arg agenda_reminder "bash \"$claude_dir/hooks/agenda-reminder.sh\"" \
-        --arg session_reserve "bash \"$claude_dir/hooks/session-reserve.sh\"" \
-        --arg session_reserve_poll "bash \"$claude_dir/hooks/session-reserve-poll.sh\"" \
+    jq --arg hook_dir "$claude_dir/hooks" \
         --arg agent_dashboard_hook "\"$HOME/.local/bin/agent-dashboard\" hook" \
-        '{
-            "{{PERMISSION_GATE}}": $permission_gate,
-            "{{GUIDANCE_GATE}}": $guidance_gate,
-            "{{SESSION_START}}": $session_start,
-            "{{AGENDA_REMINDER}}": $agenda_reminder,
-            "{{SESSION_RESERVE}}": $session_reserve,
-            "{{SESSION_RESERVE_POLL}}": $session_reserve_poll,
-            "{{AGENT_DASHBOARD_HOOK}}": $agent_dashboard_hook
-        } as $commands
-        | walk(if type == "string" then reduce ($commands | to_entries[]) as $hook (.; split($hook.key) | join($hook.value)) else . end)' "$1"
+        'walk(if type == "string" then
+            gsub("\\{\\{HOOK:(?<name>[a-z0-9-]+)\\}\\}"; "bash \"\($hook_dir)/\(.name).sh\"")
+            | gsub("\\{\\{AGENT_DASHBOARD_HOOK\\}\\}"; $agent_dashboard_hook)
+        else . end)' "$1"
 }
 
 # Enforces the tracked settings.json keys onto the Claude home's settings.json, keeping every key the
-# user set that the tracked file leaves out, except a statusLine that still runs the status-line hook
-# an earlier deploy registered and this one no longer ships.
+# user set that the tracked file leaves out.
 merge_settings() {
     local tracked="$source_dir/$SETTINGS_NAME" target="$claude_dir/$SETTINGS_NAME"
     [[ -f $tracked ]] || return 0
-    local current='{}' resolved="$work_dir/settings.resolved.json" merged="$work_dir/settings.merged.json"
-    [[ -f $target ]] && current="$(cat "$target")"
+    local current=/dev/null resolved="$work_dir/settings.resolved.json" merged="$work_dir/settings.merged.json"
     resolve_hook_placeholders "$tracked" > "$resolved"
-    # On stdin, since a native Windows jq cannot open a process substitution.
-    if ! printf '%s' "$current" | jq -s --arg retired_hook "$RETIRED_STATUS_LINE_PATTERN" \
-        '.[0] |= (if (.statusLine.command? // "" | tostring | test($retired_hook)) then del(.statusLine) else . end) | .[0] * .[1]' \
-        - "$resolved" > "$merged"; then
+    if [[ -f $target ]]; then
+        current="$target"
+        # Its env can hold secrets, so the merged file starts as a copy that carries the mode.
+        cp -p "$target" "$merged"
+        chmod u+w "$merged"
+    fi
+    if ! jq -s --slurpfile tracked "$resolved" '(.[0] // {}) * $tracked[0]' < "$current" > "$merged"; then
         printf 'Warning: %s is not valid JSON, left untouched\n' "$target" >&2
         return 0
     fi
@@ -144,7 +164,7 @@ stamp_commit() {
 main() {
     require_commands jq
     parse_args "$@"
-    mkdir -p "$claude_dir"
+    ensure_claude_dir
     trap cleanup EXIT
     take_lock
     stage_payload

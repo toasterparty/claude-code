@@ -83,20 +83,9 @@
       "label": "Refine",
       "where": "goal",
       "when": "always",
-      "prompt": "/refine {input.mode} {input.scope}",
+      "prompt": "/refine {input.scope}",
       "inputs": [
-        {"id": "scope", "label": "Scope, or leave blank to be offered one", "type": "text"},
-        {
-          "id": "mode",
-          "label": "Mode",
-          "type": "choice",
-          "choices": [
-            {"value": "autonomous", "label": "Autonomous: works while you are away"},
-            {"value": "guided", "label": "Guided: stops to ask you"}
-          ],
-          "default": "autonomous",
-          "required": true
-        }
+        {"id": "scope", "label": "Scope, or leave blank to let it choose", "type": "text"}
       ]
     },
     {

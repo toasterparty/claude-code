@@ -1,12 +1,12 @@
 # Reports
 A report is the one file a skill run keeps its record in, for the user reviewing a run they did not watch. A deliverable the user asks for by hand, such as a PR draft, an image, or a one-off write-up, is not a report.
 
-Skills name the steps below in plain words. In a project on the agent-dashboard, `Run steps` in `practices/dashboard.md` replaces `Steps`, and `Front matter` still applies.
+Skills name the steps below in plain words.
 
 ## Steps
 - **Start the report** - before the run's first edit, so its commit names the tree the run inherited, write the front matter to `.agent/scratch/report-<skill>[-<subject>]-<YYYY-MM-DD>.md`, with `-2`, `-3`, and so on appended where that name is taken. `<subject>` is a few lowercase hyphenated words, only where the run has a natural subject, which a diff is not. Title the body `# <Skill> <subject, scope, or branch>`. The skill gives its sections
 - **Record a call** - the moment you make a choice worth a record, as `Decided without asking` in `practices/decisions.md` defines one, add a numbered line under `## Decided without asking`: `1. **<decision>** - <what was chosen, why, and the alternative given up>`. The title is the design question itself where the call settles one, as that section says. Mark an agent-owned decision `(agent-owned)` after its title
-- **Raise a question** - while the user is at the keyboard, ask in chat, as `practices/decisions.md` directs. Once nobody is there to answer, write the question whole under the section the skill names, or else `## Unanswered questions`, laid out as the questionnaire rule in `output-styles/concise-plus.md` says. Leave the work that waits on it undone, as open work naming the question
+- **Raise a question** - while the user is at the keyboard, ask in chat, as `practices/decisions.md` directs. Once nobody is there to answer, write the question whole under the section the skill names, or else `## Unanswered questions`, laid out as `practices/questionnaire.md` says. Leave the work that waits on it undone, as open work naming the question
 - **Leave work open** - add a bullet under `## Open work`: a headline, then sub-bullets for its background, the steps of a task only the user can do, and what it waits on
 - **Close the run** - complete the file after the run's last edit, with `Open work` and `Unanswered questions` last. End in chat with the file's path and the counts of both
 

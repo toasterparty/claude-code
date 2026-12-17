@@ -139,7 +139,7 @@ function Test-ChunkCase($fields) {
     Test-Case $body.Replace("`n", '') $bodies.Replace("`n", '') "chunks of $spec hold the body whole"
 }
 
-$partPrefix = '{{SESSION_START}} --context-part '
+$partPrefix = '{{HOOK:session-start}} --context-part '
 $settings = Get-Content -Raw (Join-Path $TopDir 'claude-code/settings.json') | ConvertFrom-Json
 $configuredParts = @($settings.hooks.SessionStart.hooks.command | Where-Object { $_.StartsWith($partPrefix) } | ForEach-Object { $_.Substring($partPrefix.Length) })
 
@@ -257,6 +257,24 @@ try {
         Test-Case 'languages/common.md' @(Get-LoadedSections (Invoke-ContextPart @{ source = 'compact'; cwd = $guided } 1) $guided)[0] 'a compacted main session loads its guidance again'
         Test-Case '' (Invoke-ContextPart @{ source = 'compact'; cwd = $guided; agent_id = 'a1' } 1) 'a compacted subagent loads no guidance'
         Test-Case '' (Invoke-ContextPart @{ source = 'resume'; cwd = $guided } 1) 'a resumed session loads nothing'
+
+        # guidance-gate matches absolute paths, so a scratch clone's own location triggers guidance too.
+        $cloned = Join-Path $plain '.agent/git/cloned'
+        git init -q $cloned
+        $contexts = Get-EveryContextPart @{ source = 'startup'; cwd = $cloned }
+        Test-Case 'practices/agent-dir.md,practices/scratch-clones.md' `
+            (Join-Sorted (Get-LoadedSections ($contexts -join "`n") $cloned)) 'a scratch clone loads what its location triggers'
+
+        # An agent edits the untracked scripts, but not their data or what is in scratch.
+        $scripted = Join-Path $plain 'scripted'
+        New-Item -ItemType Directory -Path (Join-Path $scripted '.agent/scripts/data/tool'), (Join-Path $scripted '.agent/scratch') | Out-Null
+        foreach ($file in 'scripts/tool.py', 'scripts/data/tool/input.rs', 'scratch/draft.c') {
+            New-Item -ItemType File -Path (Join-Path $scripted ".agent/$file") | Out-Null
+        }
+        $contexts = Get-EveryContextPart @{ source = 'startup'; cwd = $scripted }
+        Test-Case 'languages/common.md,languages/python.md,practices/agent-dir.md,practices/debugging.md,practices/failures.md,practices/testing.md' `
+            (Join-Sorted (Get-LoadedSections ($contexts -join "`n") $scripted)) 'a main session loads what its .agent scripts trigger'
+
         $null = '{}' | & $HookShell -NoProfile -NonInteractive -File $Hook --context-part 0 2>$null
         Test-Case $true ($LASTEXITCODE -ne 0) 'part 0 is rejected'
         $null = '{}' | & $HookShell -NoProfile -NonInteractive -File $Hook --part 1 2>$null

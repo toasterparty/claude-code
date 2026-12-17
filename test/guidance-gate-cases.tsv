@@ -37,10 +37,18 @@ languages/common.md,practices/testing.md,practices/failures.md,practices/debuggi
 practices/agent-dir.md	Grep	/repo/.agent
 practices/agent-dir.md	Glob	C:\repo\.agent\doc
 languages/common.md,practices/testing.md,practices/failures.md,practices/debugging.md,languages/python.md,practices/agent-dir.md	Write	/repo/.agent/scripts/digest.py
-practices/agent-dir.md	Edit	/repo/.agent/doc/index.md
+practices/agent-dir.md	Write	/repo/.agent/doc/index.md
+practices/agent-dir.md	NotebookEdit	/repo/.agent/doc/probe.ipynb
+practices/agent-dir.md	Edit	/repo/.agent/scratch/notes.txt
 languages/english.md,practices/agent-dir.md	Write	/repo/.agent/scratch/review.md
 practices/agent-dir.md	Write	/repo/.agent/scratch/table.csv
 -	Read	/repo/.agent/doc/index.md
+
+# An edit of an existing design record needs none of the agent directory's layout
+-	Edit	/repo/.agent/doc/index.md
+-	Edit	/repo/.agent/doc/architecture/hooks.md
+-	Edit	C:\repo\.agent\doc\architecture.md
+languages/common.md,practices/testing.md,practices/failures.md,practices/debugging.md,languages/python.md,practices/agent-dir.md	Edit	/repo/.agent/scripts/digest.py
 -	Grep	/repo/.agents
 -	Grep	/repo/not.agent/doc
 
@@ -52,7 +60,7 @@ languages/english.md	Write	/repo/docs/MY_AGENTS.md
 # A local agenda under .agent/doc/, which `agent-dashboard add` imports, triggers nothing of its own
 -	Read	/repo/.agent/doc/agenda.md
 -	Read	C:\repo\.agent\doc\agenda\hooks.md
-practices/agent-dir.md	Edit	/repo/.agent/doc/agenda.md
+-	Edit	/repo/.agent/doc/agenda.md
 -	Read	/repo/.agent/doc/agenda-log.md
 
 # Reports and scratch clones, on a read too. A report is known by its name in scratch/, and by its
@@ -70,8 +78,9 @@ practices/agent-dir.md,practices/scratch-clones.md	Grep	/repo/.agent/git/upstrea
 -	Read	/repo/.agent/gitignore
 
 # The governance docs, tracked and personal, on an edit
-languages/english.md,practices/governance.md,practices/governance/template.md	Edit	/repo/doc/maintainer/governance.md
-languages/english.md,practices/agent-dir.md,practices/governance.md,practices/governance/template.md	Write	C:\repo\.agent\governance.md
+languages/english.md,practices/governance.md	Edit	/repo/doc/maintainer/governance.md
+languages/english.md,practices/agent-dir.md,practices/governance.md	Write	C:\repo\.agent\governance.md
+languages/english.md,practices/agent-dir.md,practices/governance.md	Edit	/repo/.agent/governance.md
 -	Read	/repo/doc/maintainer/governance.md
 languages/english.md	Edit	/repo/doc/governance.md
 

@@ -1,0 +1,9 @@
+# Run steps
+A skill's plain-worded steps mean these here, in place of `Steps` in `practices/reports.md`. Pass `--report <name>` on every record a run makes, as it makes it, where the command takes it.
+- **Start the report** - before the run's first edit, with `agent-dashboard report start --skill <skill> [--subject <slug>] [--goal G3]`. It claims the next name, such as `20261120a-consult-agenda-ids`, writes the draft `.agent/scratch/<name>.md` with the front matter it can supply, and prints the draft's path. A run over a diff or the whole agenda gets no `--subject`. `Read` the draft, add the fields of `Front matter` in `practices/reports.md` it left for the run, and complete it in one `Write`, unless the skill fills it as the run goes
+- **Record a call** - `call add`, as `Calls` in `practices/agenda.md` describes
+- **Raise a question** - `decision add`, as `Decisions` in `practices/agenda.md` describes, blocking the items that wait on it. It also says which questions still go in chat
+- **Leave work open** - `item add`. Work the run left untested takes `--untested`, one item per group that would be exercised together, stating what no check exercised and what would exercise it, a user task where only the user can
+- **Close the run** - as `practices/dashboard/closing-a-run.md` describes
+
+The server renders four sections after the body, from the records linked to the report, so never write them, even where the skill's template has them: `Done` from the items closed, `Decided without asking` from the calls, `Blocked` from the decisions, and `Untested`. The body holds only what no record does, such as a deviation, why the run stopped, a consult's decisions and facts, or a refine's findings. An open item in it opens with its ID, as in `1. **#14 Drop the legacy parser**`, and carries no status, because the agenda alone tracks what is still open.

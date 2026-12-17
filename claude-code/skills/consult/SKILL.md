@@ -13,7 +13,7 @@ Every consult writes a report, under `practices/reports.md`: start it once the s
 A consult changes nothing in the project outside `.agent/`. Whatever it settles reaches tracked docs and code through the open work it leaves, never through its own edits.
 
 ## 1. Subject
-Subject given with the invocation is used as-is. Where you cannot find what it refers to, say so in one line and ask for another. Invoking the skill yourself, name the subject from the decision at hand. Otherwise ask which subject, as a questionnaire under the questionnaire rule in `output-styles/concise-plus.md`, naming each candidate concretely and omitting empty ones, or pick the likeliest where nobody can answer:
+Subject given with the invocation is used as-is. Where you cannot find what it refers to, say so in one line and ask for another. Invoking the skill yourself, name the subject from the decision at hand. Otherwise ask which subject, as a questionnaire laid out as `practices/questionnaire.md` describes, naming each candidate concretely and omitting empty ones, or pick the likeliest where nobody can answer:
 - The current session topic, or a related one
 - Recent git activity: uncommitted changes, recent commits, or the branch diff against the default branch
 - The project as a whole
@@ -27,12 +27,12 @@ Read the subject and the standards that govern it. Stop once more reading would 
 - Facts only the user can supply
 - Where the subject is a change (a diff, commit, branch, or PR): each place its design or intent may conflict with a value the user holds. The answers turn these into review findings, which Step 4 can write out
 
-Then cut any value question two reasonable people would not disagree on, any candidate research can answer or whose answer would not change the outcome, and any agent-owned decision, as `practices/decisions.md` defines it, except a design question in a `Delegated` domain that the user may have an opinion on. Decide those yourself. Check each factual premise a remaining question rests on against the code or data, as `practices/decisions.md` requires.
+Then cut any value question two reasonable people would not disagree on, any candidate research can answer or whose answer would not change the outcome, and any agent-owned decision, as `practices/decisions.md` defines it, and decide those yourself. Where the project sets authority levels, as `practices/governance.md` describes, keep each design question in a `Delegated` domain that the user may have an opinion on. Check each factual premise a remaining question rests on against the code or data, as `practices/decisions.md` requires.
 
 ## 3. Ask
-Ask as a questionnaire, under the questionnaire rule in `output-styles/concise-plus.md`, in rounds. Hold a question for a later round where an earlier answer could change or retire it, and ask the rest together, most consequential first. Let answers spawn follow-ups and retire questions. Stop when nothing left would change the outcome, or when the user says to. An answer in the user's own words can redefine the question: follow what it says. To rank, list the contenders and ask for their order.
+Ask as a questionnaire laid out as `practices/questionnaire.md` describes, in rounds. Hold a question for a later round where an earlier answer could change or retire it, and ask the rest together, most consequential first. Let answers spawn follow-ups and retire questions. Stop when nothing left would change the outcome, or when the user says to. An answer in the user's own words can redefine the question: follow what it says. To rank, list the contenders and ask for their order.
 
-**Assumed answers** - of the design questions in a `Delegated` domain, ask only the big ones in full. Put every other one you can foresee in a list above the round's first question, opening with "I will assume these unless you object:". Each is one line giving the answer, never the question, such as "Buttons start a session at once, with no model pick". The list is not a lettered question, and silence accepts it: an assumption that a reply to the round leaves unmentioned is settled as if the user had picked it, and one they object to follows their words or becomes a question of the next round. Where no question is left to carry the list, end the turn on the list and the one-line question "Go ahead on these?"
+**Assumed answers** - where the project sets authority levels, as `practices/governance.md` describes, ask only the big design questions of a `Delegated` domain in full. Put every other one you can foresee in a list above the round's first question, opening with "I will assume these unless you object:". Each is one line giving the answer, never the question, such as "Buttons start a session at once, with no model pick". The list is not a lettered question, and silence accepts it: an assumption that a reply to the round leaves unmentioned is settled as if the user had picked it, and one they object to follows their words or becomes a question of the next round. Where no question is left to carry the list, end the turn on the list and the one-line question "Go ahead on these?"
 
 Record each round's answers as they arrive, not only at the close, because a questionnaire ends the turn and the user may `/clear` before the next round: write every answer, the accepted assumptions included, into the report's `Decisions` and `Facts`, and each decision into the doc it governs where that doc lies under `.agent/doc/`, unless a calling skill records it, quoting whatever the user typed rather than picked. A doc outside `.agent/` gets the decision through the open work step 4 leaves.
 
@@ -64,7 +64,7 @@ The body is:
 - <what the user supplied that research could not>
 
 ## Open
-- <each question left unanswered, whole, laid out as the questionnaire rule says, with your lean marked `(Recommended)`>
+- <each question left unanswered, whole, laid out as `practices/questionnaire.md` says, with your lean marked `(Recommended)`>
 ```
 
 Report in a couple of lines what the consult settled and left open, with what closing the run says to end on. The conclusions live in the report, the docs, and the open work, not in chat. Then, by the subject:

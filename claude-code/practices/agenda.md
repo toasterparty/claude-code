@@ -3,16 +3,16 @@ The agenda lists what is still open in a project on the agent-dashboard, for two
 
 It lives on the dashboard's server, which the user reads and answers from its pages. Read and write it only through the `agent-dashboard` command, run from the project's directory or any directory under it. Before reporting a task done, record what the session resolved and left open, because the next session knows only what the agenda says.
 
-This file holds what every session in such a project needs. `practices/dashboard.md` holds the rest, and is read by section: find the headings with a search for `^## `, then read only the one your task names.
-- `Run steps`, then the section named for the skill - before running `/orchestrate`, `/refine`, `/consult`, or any other skill that keeps a report
-- `Reconciling` - before starting an item already on the agenda
-- `Goals` - before work in a goal that has no objective, and before adding, changing, or closing a goal
-- `Order` - before moving an item or a goal
-- `Veto lists` - before raising a batch of proposals
-- `Governance` - in a project with a governance doc, before deciding who makes a decision or recording a call
-- `Other projects` - when the work touches another project of the account
-- `Reading` - to look up what is open, answered, or closed
-- `Question drafting` - on Opus or above, before writing about ten questions or more, or handing a cheaper subagent research that a decision waits on
+This file holds what every session in such a project needs. The files under `practices/dashboard/` hold the rest, one task each: Read only those your task names. A file named for a skill layers over that skill: where the two differ, the file holds. A new rule about the dashboard goes in this file or one under `practices/dashboard/`, never into a skill that also runs without it.
+- `practices/dashboard/run-steps.md`, then `practices/dashboard/<skill>.md` where the skill has one - before running `/orchestrate`, `/refine`, `/consult`, or any other skill that keeps a report
+- `practices/dashboard/reconciling.md` - before starting an item already on the agenda
+- `practices/dashboard/goals.md` - before work in a goal that has no objective, and before adding, changing, or closing a goal
+- `practices/dashboard/order.md` - before moving an item or a goal
+- `practices/dashboard/veto-lists.md` - before raising a batch of proposals
+- `practices/dashboard/governance.md` - in a project with a governance doc or a level the user set on the dashboard, before deciding who makes a decision or recording a call
+- `practices/dashboard/other-projects.md` - when the work touches another project of the account
+- `practices/dashboard/reading.md` - to look up what is open, answered, or closed
+- `practices/dashboard/question-drafting.md` - on Opus or above, before writing about ten questions or more, or handing a cheaper subagent research that a decision waits on
 
 Any number of sessions may record at once. A subagent records its own work as the brief its parent wrote directs: it adds the items its work leaves open and closes the ones it settled, linking its report where it writes one, and lists both in its result. It never raises a decision: it returns each question to its parent in its result, and an orchestrator stands in for the user on what its subagents raise.
 
@@ -21,28 +21,22 @@ Any number of sessions may record at once. A subagent records its own work as th
 
 A non-zero exit means the command did nothing, and its error text says what to do:
 - `1` or `2` - the request was refused, or its arguments are malformed. Fix it and run it again
-- `2` with `unrecognized subcommand` or `unexpected argument`, for a subcommand or flag these files name - this host's `agent-dashboard` is too old to know it. Tell the user to run `! agent-dashboard update`, carry on with what it does know, leaving out that flag, and leave a deliverable in `.agent/outbox/`, or `.agent/outbox/<goal's slug>/`, which a build that old still copies to the dashboard
+- `2` with `unrecognized subcommand` or `unexpected argument` - most such calls guess at a name, so check `agent-dashboard help`, or the subcommand's `--help`, and fix the call from what it lists. Where it lacks a subcommand or flag these files name, this host's `agent-dashboard` is too old to know it. Tell the user to run `! agent-dashboard update`, carry on with what it does know, leaving out that flag, and leave a deliverable in `.agent/outbox/`, or `.agent/outbox/<goal's slug>/`, which a build that old still copies to the dashboard
 - `3` - the dashboard is unreachable. Say so in your final message and stop, since no record of the work can be kept
 - `4` - the directory is in no dashboard project, so this file does not apply and skills run as they are written. Only the user adds a project, by running `agent-dashboard add [<name>]` in its root: never run it yourself. Where the task needed the agenda, tell them so
 
 A dashboard session, one the dashboard started, runs with its goal set, and commands act on that goal unless `--goal` names another. Elsewhere, what you add goes in no goal unless `--goal` names one, which `agent-dashboard goals` lists, and listings cover every goal. `--goal none` names no goal.
 
 ## What to record
-Open work includes design not yet created, functionality not yet implemented, questions not yet researched, decisions not yet made, verification not yet done, plans not yet executed, incomplete plans not yet `/consult`ed, feature-complete code not yet `/refine`d, data not yet gathered, releases not yet made, and tasks outside the project's scope or an agent's reach, for the user to carry out.
+Open work is whatever the project still needs that the session leaves undone: building, research, decisions, verification, a plan not yet `/consult`ed or executed, feature-complete code not yet `/refine`d, and tasks only the user can carry out.
 
-A change only the user can settle, one that is controversial or whose details the user contested or showed interest in, is never a work item, because nothing in a work item makes the user settle it. Already made, it is a call. Not yet made, it is a decision, and several small ones are one veto list. Routine changes get neither.
+A change only the user can settle, one that is controversial or whose details the user contested or showed interest in, is never a work item, because nothing in a work item makes the user settle it. Already made, it is a call. Not yet made, it is a decision, and several small ones are one veto list where `practices/dashboard/veto-lists.md` allows one. Routine changes get neither.
 
-Skip work that is minor and cannot be forgotten, especially when something else already forces it, such as a check that gates a merge or a step the running plan lists. Never add an item for committing or pushing a session's own diff, because the user owns both.
+Skip work that is minor and cannot be forgotten, especially when something else already forces it, such as a check that gates a merge or a step the running plan lists. Never add an item for committing or pushing a session's own diff, nor for applying a prepared change of this project, because the user owns them and the Patches tab lists each.
 
 **Research** - an unknown outside the session's task becomes a research item rather than a detour, stating the question and what its answer would change. Its output is a change to the agenda and `.agent/doc/`, never to a tracked file, so it runs read-only, and the dashboard lists it ahead of building. Where the answer feeds a decision only the user can make, whoever completes the research raises that decision, with its whole question. Research worth doing only on one answer of a pending decision is blocked by that decision.
 
-**Refining** - feature-complete code passes through `/refine` at least once, though not after every change. Weigh the risk of building on unrefined code, what the refine would gain, and how soon queued work will rewrite the code. Make that judgment at each of these moments, and where a refine is worth it, add a refine item naming the area, or widen one already open:
-- **A feature finished on an area** - a feature, a rewrite, or a large fix, such as the last screen of a menu port
-- **Risky work about to lean on the area** - such as a save-format migration on an unrefined serializer. Block the risky item by the refine item
-- **The goal whose work touched the area about to close** - before `goal confirm`, adding the refine item to that goal
-- **An area the dashboard marks due** - the session that sees the mark adds the item
-
-Where open items will still reshape that code, they block the refine item. A small fix gets none. Sessions take a refine item in agenda order like any work, and the user drops one they judge not worth it, so never ask whether to refine.
+**Refining** - feature-complete code passes through `/refine` at least once. Judge when, as `Refining` in `skills/orchestrate/SKILL.md` weighs it, after a feature lands on an area, before risky work leans on it (blocking that work by the refine item), before its goal closes, and where the dashboard marks an area due. Then add a refine item naming the area, or widen one already open, blocked by open items that will still reshape the code. Never ask whether to refine: the user drops a refine item they judge not worth it.
 
 ## Items
 An item is one piece of open work: a work item or a research item for an agent, a user task, or a decision. It has a permanent ID and a one-line headline stating what is open, and nothing else: no tags, and never its source in parentheses. A document that carries the detail is a reference. Sub-bullets carry short background a later session would otherwise rediscover: a finding, a constraint, an approach already ruled out. Where the work stands now goes in the status log, as `Status` describes, never in a sub-bullet. Anything longer goes in a referenced doc: an item never holds reports, code snippets, proposals, plans, or data.
@@ -78,7 +72,7 @@ Set a dependency on the blocked item only. The server clears a blocker once it c
 ## Decisions
 Where a question goes depends on where the session runs, and no question goes in both places. The user: "Local sessions prefer to ask inline, I am often wanting lowest latency possible in a single-threaded mindset. Dashboard are the opposite context/strategy."
 - **A session at a terminal** - asks every question in chat while the user is there, the plain ones included, as `practices/decisions.md` describes. Once it goes unattended, it raises them on the dashboard
-- **A dashboard session** - raises every question as a decision and carries on with other work, or ends, because the user is not at its terminal and reads its final message on the session's page. Only a skill the user started there to interview them, such as `/consult` or a guided `/refine`, and the readiness question of `/orchestrate`'s pre-flight end the turn on a question, which the page shows as a form, and the answer resumes the session
+- **A dashboard session** - raises every question as a decision and carries on with other work, or ends, because the user is not at its terminal and reads its final message on the session's page. Only a skill the user started there to interview them, such as `/consult`, and the readiness question of `/orchestrate`'s pre-flight end the turn on a question, which the page shows as a form, and the answer resumes the session
 
 Raise a decision the moment it is known, with its whole question and the context a `/consult` would give it, because the user answers from the question alone, long after the session has ended:
 
@@ -102,7 +96,7 @@ text = "**Another value:** another option, and what it leads to."
 EOF
 ```
 
-`--question` takes this TOML file, or `-` for stdin. The content follows the questionnaire rule in `output-styles/concise-plus.md`, except that the file sets what that rule's layout says in words: `picks = "several"` makes a choose-all-that-apply question, and `recommended = true` marks the recommended option. Each option is one line. The command prints one line per question saying what the form will show, as `question 1: one pick of 3, b recommended`. Where a line is not what you meant, drop the decision with `item drop` and raise it again fixed.
+`--question` takes this TOML file, or `-` for stdin. The content follows `practices/questionnaire.md`, except that the file sets what that layout says in words: `picks = "several"` makes a choose-all-that-apply question, and `recommended = true` marks the recommended option. Each option is one line. The command prints one line per question saying what the form will show, as `question 1: one pick of 3, b recommended`. Where a line is not what you meant, drop the decision with `item drop` and raise it again fixed.
 
 Then block the work that waits on it, and start at once on other work, or end. Read `agent-dashboard answers` between steps and fold each answer in as it lands.
 
@@ -110,7 +104,7 @@ A design gap is known the moment a session meets it: a choice that later work wi
 
 `item edit <id> --kind decision --question -` turns a finished research item into its decision, and `agent-dashboard decision ask <id> --question -` sets or replaces an open decision's question before any part of it is answered. `agent-dashboard decision answer <id> --text "<the user's words>"` closes a decision with an answer the user gave in a session, word for word, so use it only for the user's own answer to that question.
 
-A commit settles no decision and accepts no call, because the user commits a diff in bulk. Neither does any model's review, whatever a governance doc says.
+Neither a commit nor any model's review settles a decision or accepts a call, whatever a governance doc says.
 
 ## Calls
 A call is a choice worth a record, as `Decided without asking` in `practices/decisions.md` defines one, never a routine choice. Record each the moment it is made, not at the run's close, so the user can accept or veto it on the dashboard even where the run never closes:

@@ -134,6 +134,10 @@ $WholeDirectoryRmPattern = $WordStart + 'rm' + $Blank + '([^;&|)\r\n]*[ \t/])?\*
 # sed can write through -i or a w command, so a sed reaching a Claude home counts as an edit of it.
 $SedPattern = $WordStart + 'sed' + $WordEnd
 $ClaudeHomePattern = '\.claude'
+# A transcript under projects/ is read by audits, and is no Claude Code configuration. A component may
+# not open with a dot nor hold an expansion, so ../settings.json or $f cannot climb out of projects/.
+$ClaudeProjectsComponent = '[^./\\\s;&|<>"''`$()][^/\\\s;&|<>"''`$()]*'
+$ClaudeProjectsPattern = '\.claude[A-Za-z0-9_-]*[/\\]projects([/\\]+' + $ClaudeProjectsComponent + ')*[/\\]*([\s;&|<>"''`)]|$)'
 
 # No settings.json rule backs this check: any Read deny rule turns a command whose paths cannot be
 # resolved up front, like a leading cd or a recursive grep, into a prompt nobody answers unattended.
@@ -193,6 +197,28 @@ $HeredocOpener = '<<-?([''"]?)([A-Za-z_][A-Za-z0-9_]*)'
 $CommandSubstitutionPattern = '[$][(]|`'
 $HeredocDataConsumers = '(^|[^\w-])(cat|tee|python[0-9.]*|node|perl|ruby)([^\w-]|$)'
 $HeredocShellWords = '(^|[^\w.-])(' + $ShellCommandWords + '|ssh|eval|source)([^\w.-]|$)'
+
+# Text handed to agent-dashboard as a quoted argument or a heredoc body is data to it, so a headline or
+# a context naming git push or sudo is no call. The command is read token by token from its start, so
+# each quote ends where the shell ends it. Wherever the reading cannot follow the shell, as at a command
+# substitution inside double quotes, an ANSI-C quote, or a word that runs text as code, every quoted
+# argument stays in view.
+$DashboardProgramPattern = '^([^/\\]*[/\\])*agent-dashboard(\.exe)?\z'
+$DashboardOpaqueWordPattern = '^([^/\\]*[/\\])*(' + $GitExecWords + '|source|\.|alias|function)(\.exe)?\z'
+# Words after which the next word is still a command name.
+$CommandPrefixWordPattern = '^(!|if|then|else|elif|do|while|until|time|\{|[A-Za-z_][A-Za-z0-9_]*=[\s\S]*)\z'
+$ShellBlank = [regex]'\G[ \t\r]+'
+$ShellComment = [regex]'\G#[^\n]*'
+$ShellSubstitution = [regex]'\G(\$\(|`|[<>]\()'
+$ShellHeredoc = [regex]'\G<<(-?)[ \t]*(''[A-Za-z_][A-Za-z0-9_]*''|"[A-Za-z_][A-Za-z0-9_]*"|\\?[A-Za-z_][A-Za-z0-9_]*)'
+$ShellOtherHeredoc = [regex]'\G([0-9]+<<|<<[^<])'
+$ShellRedirect = [regex]'\G([0-9]*(<<<|>>|<>|>\||>&|<&|>|<)|&>>|&>)'
+$ShellOperator = [regex]'\G(&&|\|\||;;|[;&|()])'
+$ShellSingleQuoted = [regex]'\G''[^'']*'''
+$ShellDoubleQuoted = [regex]'\G"([^"\\]|\\[\s\S])*"'
+$ShellEscape = [regex]'\G\\[\s\S]'
+$ShellAnsiQuote = [regex]'\G\$[''"]'
+$ShellWordChars = [regex]'\G[^ \t\r\n\f\v;&|()<>`$"''\\]+'
 
 # gh is inverted: only these read-only shapes pass, everything else is a denial.
 $GhInvocationPattern = $WordStart + '(?i:gh(?:\.exe)?)[^\S\r\n]+([^;&|)\r\n]*)'
@@ -286,6 +312,158 @@ function Remove-DataHeredocs($command) {
     return $kept -join "`n"
 }
 
+# Reads one word of $command from $at into $text, its quoted parts cut to "" when it is an argument of
+# agent-dashboard. Returns the position after it, the word as written, and whether it has no quoted or
+# escaped part, or $null where the word holds a shape the scan cannot follow.
+function Read-ShellWord([string]$command, [int]$at, [bool]$isArgument, [System.Text.StringBuilder]$text) {
+    $word = ''
+    $isPlain = $true
+    while ($at -lt $command.Length) {
+        $isQuoted = $false
+        if (($match = $ShellSingleQuoted.Match($command, $at)).Success) {
+            $piece = $match.Value
+            $isQuoted = $true
+        }
+        elseif (($match = $ShellDoubleQuoted.Match($command, $at)).Success) {
+            $piece = $match.Value
+            # A substitution can hold quotes of its own, at which this scan would end the string.
+            $unescaped = $piece -replace '\\[\s\S]', ''
+            if ($unescaped.Contains('$(') -or $unescaped.Contains('`')) { return $null }
+            $isQuoted = $true
+        }
+        elseif ($ShellAnsiQuote.Match($command, $at).Success) {
+            return $null
+        }
+        elseif ([string]::CompareOrdinal($command, $at, '$(', 0, 2) -eq 0) {
+            break
+        }
+        elseif (($match = $ShellEscape.Match($command, $at)).Success) {
+            $piece = $match.Value
+            $isPlain = $false
+        }
+        elseif ($command[$at] -eq '$') {
+            $piece = '$'
+        }
+        elseif (($match = $ShellWordChars.Match($command, $at)).Success) {
+            $piece = $match.Value
+        }
+        else {
+            break
+        }
+        $at += $piece.Length
+        $word += $piece
+        if ($isQuoted) {
+            $isPlain = $false
+            if ($isArgument) { $piece = '""' }
+        }
+        [void]$text.Append($piece)
+    }
+    if (-not $word) { return $null }
+    return @{ at = $at; word = $word; isPlain = $isPlain }
+}
+
+# Reads a heredoc body and its closing line of $command from $at into $text, leaving out the body of
+# one fed to agent-dashboard. Returns the position after it, or -1 where the body never closes or runs
+# a substitution.
+function Read-HeredocBody([string]$command, [int]$at, [string]$delimiter, [bool]$stripsTabs, [bool]$isData, [bool]$isQuoted, [System.Text.StringBuilder]$text) {
+    $body = ''
+    while ($at -lt $command.Length) {
+        $lineEnd = $command.IndexOf("`n", $at)
+        $line = if ($lineEnd -lt 0) { $command.Substring($at) } else { $command.Substring($at, $lineEnd - $at) }
+        $at = if ($lineEnd -lt 0) { $command.Length } else { $lineEnd + 1 }
+        $candidate = if ($stripsTabs) { $line.TrimStart("`t") } else { $line }
+        if ($candidate -ceq $delimiter) {
+            if ($isData -and -not $isQuoted -and $body -cmatch $CommandSubstitutionPattern) { return -1 }
+            if (-not $isData) { [void]$text.Append($body) }
+            [void]$text.Append("$line`n")
+            return $at
+        }
+        $body += "$line`n"
+    }
+    return -1
+}
+
+# Returns the command with every quoted argument and heredoc body of an agent-dashboard command cut, or
+# $null where the command holds a shape the scan cannot follow.
+function Get-DashboardDataText([string]$command) {
+    $text = [System.Text.StringBuilder]::new()
+    $at = 0
+    $isCommand = $true
+    $isDashboard = $false
+    $followsProgram = $false
+    $delimiter = ''
+    while ($at -lt $command.Length) {
+        if (($match = $ShellBlank.Match($command, $at)).Success) {
+            $at += $match.Length
+            [void]$text.Append($match.Value)
+            continue
+        }
+
+        if ($command[$at] -eq "`n") {
+            $token = "`n"
+            $isCommand = $true
+            $isDashboard = $false
+            if ($delimiter) {
+                [void]$text.Append($token)
+                $at = Read-HeredocBody $command ($at + 1) $delimiter $stripsTabs $isHeredocData $isQuoted $text
+                if ($at -lt 0) { return $null }
+                $delimiter = ''
+                $followsProgram = $false
+                continue
+            }
+        }
+        elseif (($match = $ShellHeredoc.Match($command, $at)).Success) {
+            if ($delimiter) { return $null }
+            $token = $match.Value
+            $stripsTabs = [bool]$match.Groups[1].Value
+            $isQuoted = $match.Groups[2].Value -cmatch '[''"\\]'
+            $delimiter = $match.Groups[2].Value -replace '[''"\\]', ''
+            $isHeredocData = $isDashboard
+        }
+        elseif ($ShellOtherHeredoc.Match($command, $at).Success) {
+            return $null
+        }
+        elseif (($match = $ShellSubstitution.Match($command, $at)).Success) {
+            $token = $match.Value
+            if ($token -cmatch '^[<>]\(') { return $null }
+            $isCommand = $true
+            $isDashboard = $false
+        }
+        elseif (($match = $ShellRedirect.Match($command, $at)).Success) {
+            $token = $match.Value
+        }
+        elseif (($match = $ShellOperator.Match($command, $at)).Success) {
+            $token = $match.Value
+            # A function named agent-dashboard runs whatever its body says with the arguments.
+            if ($token -ceq '(' -and $followsProgram) { return $null }
+            $isCommand = $true
+            $isDashboard = $false
+        }
+        elseif (($match = $ShellComment.Match($command, $at)).Success) {
+            $token = $match.Value
+        }
+        else {
+            $read = Read-ShellWord $command $at $isDashboard $text
+            if (-not $read) { return $null }
+            $at = $read.at
+            $bare = ($read.word -replace '[''"\\]', '').ToLowerInvariant()
+            if ($bare -cmatch $DashboardOpaqueWordPattern) { return $null }
+            $followsProgram = $false
+            if ($isCommand -and $read.isPlain -and $read.word.ToLowerInvariant() -cmatch $DashboardProgramPattern) {
+                $isDashboard = $true
+                $followsProgram = $true
+            }
+            if ($read.word -cnotmatch $CommandPrefixWordPattern) { $isCommand = $false }
+            continue
+        }
+        $followsProgram = $false
+        $at += $token.Length
+        [void]$text.Append($token)
+    }
+    if ($delimiter) { return $null }
+    return $text.ToString()
+}
+
 function Test-Backgrounds($command) {
     if ($command -match $BackgroundLauncherPattern) { return $true }
     if ($command -match $StartProcessPattern -and $command -notmatch $StartProcessWaitPattern) { return $true }
@@ -328,7 +506,14 @@ function Get-GateDecision($commandText, $toolName, $inBackground = $false) {
         return @{ decision = 'deny'; reason = $ReasonSsh }
     }
 
-    $gitText = $command -creplace $GitScratchPattern, ('${1}' + $GitScratchMarker + ' ')
+    # PowerShell reads quotes and escapes otherwise, so only a shell's command is scanned.
+    $dataText = $command
+    if ($toolName -cne 'PowerShell' -and ([string]$commandText).ToLowerInvariant().Contains('agent-dashboard')) {
+        $cut = Get-DashboardDataText $commandText
+        if ($null -ne $cut) { $dataText = Remove-DataHeredocs $cut }
+    }
+
+    $gitText = $dataText -creplace $GitScratchPattern, ('${1}' + $GitScratchMarker + ' ')
 
     if ($gitText -match '["'']' -and $gitText -cnotmatch $PipedShellPattern) {
         $gitText = [regex]::Replace($gitText, $GitQuoteStripPattern, '${1}')
@@ -372,7 +557,7 @@ function Get-GateDecision($commandText, $toolName, $inBackground = $false) {
         return @{ decision = 'deny'; reason = $ReasonPollLoop }
     }
 
-    if (-not (Test-GhInvocationsPermitted $command)) {
+    if (-not (Test-GhInvocationsPermitted $dataText)) {
         return @{ decision = 'deny'; reason = $ReasonGh }
     }
 
@@ -386,7 +571,8 @@ function Get-GateDecision($commandText, $toolName, $inBackground = $false) {
         return @{ decision = 'deny'; reason = $ReasonRmAfterCd }
     }
 
-    if ($command -match $ClaudeHomePattern -and $command -match $SedPattern) {
+    if ($command -match $ClaudeHomePattern -and $command -match $SedPattern -and
+        ($command -creplace $ClaudeProjectsPattern, ' ') -match $ClaudeHomePattern) {
         return @{ decision = 'deny'; reason = $ReasonSed }
     }
 

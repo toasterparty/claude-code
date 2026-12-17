@@ -8,10 +8,9 @@ CLAUDE_DIR="${CLAUDE_DIR:-$HOME/.claude}"
 TMP_DIR=""
 
 log() { printf '==> %s\n' "$*" >&2; }
-cleanup() { [ -n "$TMP_DIR" ] && rm -rf "$TMP_DIR"; }
+cleanup() { [ -z "$TMP_DIR" ] || rm -rf "$TMP_DIR"; }
 trap cleanup EXIT
 
-# Fail fast if any external command this script depends on is missing.
 check_requirements() {
     local missing=() cmd
     for cmd in curl tar jq; do
@@ -47,7 +46,12 @@ deploy_config() {
     bash "$update_script" --commit "$commit" --claude-dir "$CLAUDE_DIR"
 }
 
-check_requirements
-install_claude_code
-deploy_config
-log "Done."
+main() {
+    check_requirements
+    install_claude_code
+    deploy_config
+    log "Done."
+}
+
+# Last, so bash has read the whole script from the pipe before a command in it can read stdin.
+main "$@"

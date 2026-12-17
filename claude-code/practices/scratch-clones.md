@@ -21,8 +21,8 @@ Before the first edit in a checkout other than the session's own, run `git statu
 A job that starts hours later names its branch or commit, and never reads what is checked out when it starts.
 
 ## Lifetime
-`rm -rf` a clone that held a change once its patch is applied, because nothing else can tell that it was. Leave any other clone for the next session to reuse: one untouched for 7 days is deleted, by the dashboard's runner in a project on the agent-dashboard and by `/tidy` elsewhere.
+`rm -rf` a clone that held a change once its patch is applied, because nothing else can tell that it was. Leave any other clone for the next session to reuse: one untouched for 14 days is deleted, by the dashboard's runner in a project on the agent-dashboard and by `/tidy` elsewhere.
 
 A clone that holds unapplied work is never deleted that way: uncommitted changes, untracked files included, a stash, or a commit that was not fetched from a remote.
 
-Leave every `.agent/git/dashboard-*` clone alone: the dashboard owns it (a prepared change's scratch clone) and deletes it once the change is applied or rejected.
+Leave every `.agent/git/dashboard-*` clone alone unless the dashboard started your session in it: the dashboard owns it (a prepared change's scratch clone) and deletes it once the change is applied or rejected.

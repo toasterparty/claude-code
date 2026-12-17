@@ -27,7 +27,7 @@ FETCH_TIMEOUT_S=3
 SHORT_SHA_LEN=7
 GOVERNANCE_LABEL='governance doc: agent authority in each domain, as practices/governance.md describes'
 PERSONAL_GOVERNANCE_LABEL="personal governance doc: each row replaces the governance doc's row for the same domain"
-EFFECTIVE_GOVERNANCE_LABEL="effective governance: the user's personal doc where they keep one, each of whose rows replaces the governance doc's row for the same domain, then the level each domain holds in this project and what sets it, which binds where the docs differ. This project is on the agent-dashboard: read practices/agenda.md before running a skill, asking a question, or reporting a task done"
+EFFECTIVE_GOVERNANCE_LABEL="effective governance: the user's personal doc where they keep one, each of whose rows replaces the governance doc's row for the same domain, then the level each domain holds in this project and what sets it, which binds where the docs differ, except that in a project with neither doc an unset domain follows practices/decisions.md alone. This project is on the agent-dashboard: read practices/agenda.md before running a skill, asking a question, or reporting a task done"
 UNREAD_GOVERNANCE_LINE='The personal governance could not be read. Hold every domain at Supervised or lower until "agent-dashboard governance" answers.'
 PROJECT_SETTINGS_LABEL='project settings: the validation to run before reporting done, the references to know, and the build and host limits to keep'
 DOC_INDEX_LABEL='doc index: read each doc when its line says a task needs it'
@@ -162,11 +162,17 @@ fetch_own_sections() {
     done
 }
 
-# Prints the repo's tracked paths and its top-level entries, which name an untracked .agent too.
+# Prints the paths a session in the repo is likely to touch: the root itself, since guidance-gate
+# matches absolute paths and the root may lie under another repo's .agent/git/, then the tracked paths,
+# the top-level entries, which name an untracked .agent too, and the untracked .agent/scripts/ without
+# its data/. The rest of .agent/ is left to guidance-gate, because scratch files come in languages the
+# repo does not use.
 fetch_repo_paths() {
     local root="$1"
+    printf '%s/\n' "${root//\\//}"
     git -C "$root" -c core.quotePath=false ls-files 2>/dev/null || true
     ls -A -- "$root" 2>/dev/null || true
+    find "$root/.agent/scripts/" -path '*/.agent/scripts/data' -prune -o -type f -print 2>/dev/null || true
 }
 
 # Prints each guidance file a path among the newline-separated paths triggers, once, in table order.

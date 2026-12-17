@@ -1,0 +1,48 @@
+# Steps run in order against one fresh Claude home by run-guidance-gate-batch-tests.sh and .ps1, which
+# must agree on every line. Columns: the outcome; the files whose text the output carries and the files
+# it names as carried by another call of the response, each comma-separated in table order or -; the
+# tool; the path; the session; the agent, or - for the main thread; the transcript, where plain holds
+# no guidance and common holds a read of languages/common.md. Outcomes: deny, context (no decision,
+# the text as additionalContext), or pass (no output).
+# A step whose tool is @age sets every marker, directory, and prune time in the home to the path
+# column's seconds ago. One whose tool is @sessions expects the path column's session directories.
+# The runners add a row that has Read on a .big path trigger practices/agenda.md, which is over the cap.
+
+# The first call of a response carries each file, and a sibling names it in one line
+deny	languages/common.md,practices/testing.md,practices/failures.md,practices/debugging.md,languages/c.md	-	Edit	/repo/src/main.c	s1	-	plain
+deny	-	languages/common.md,practices/testing.md,practices/failures.md,practices/debugging.md,languages/c.md	Edit	/repo/src/util.c	s1	-	plain
+deny	languages/bash.md	languages/common.md,practices/testing.md,practices/failures.md,practices/debugging.md	Write	/repo/install.sh	s1	-	plain
+
+# The transcript still decides first, so a file it holds is neither carried nor named
+deny	-	practices/testing.md,practices/failures.md,practices/debugging.md,languages/c.md	Edit	/repo/src/main.c	s1	-	common
+deny	practices/testing.md,practices/failures.md,practices/debugging.md,languages/c.md	-	Edit	/repo/src/main.c	s2	-	common
+
+# Each subagent and each session keeps markers of its own
+deny	languages/common.md,practices/testing.md,practices/failures.md,practices/debugging.md,languages/c.md	-	Edit	/repo/src/main.c	s1	a1	plain
+deny	-	languages/common.md,practices/testing.md,practices/failures.md,practices/debugging.md,languages/c.md	Edit	/repo/src/main.c	s1	a1	plain
+deny	languages/common.md,practices/testing.md,practices/failures.md,practices/debugging.md,languages/c.md	-	Edit	/repo/src/main.c	s3	-	plain
+
+# A request with no usable session carries every file, as before markers
+deny	languages/common.md,practices/testing.md,practices/failures.md,practices/debugging.md,languages/c.md	-	Edit	/repo/src/main.c	../s1	-	plain
+deny	languages/common.md,practices/testing.md,practices/failures.md,practices/debugging.md,languages/c.md	-	Edit	/repo/src/main.c	../s1	-	plain
+
+# A marker counts for 60 seconds only, so a file a compaction dropped later comes again
+-	-	-	@age	50
+deny	-	languages/common.md,practices/testing.md,practices/failures.md,practices/debugging.md,languages/c.md	Edit	/repo/src/main.c	s1	-	plain
+-	-	-	@age	61
+deny	languages/common.md,practices/testing.md,practices/failures.md,practices/debugging.md,languages/c.md	-	Edit	/repo/src/main.c	s1	-	plain
+deny	-	languages/common.md,practices/testing.md,practices/failures.md,practices/debugging.md,languages/c.md	Edit	/repo/src/main.c	s1	-	plain
+
+# A read passes with the text as context, and a sibling read passes bare
+context	practices/scratch-clones.md	-	Read	/repo/.agent/git/up/src/main.c	s4	-	plain
+pass	-	-	Read	/repo/.agent/git/up/README.md	s4	-	plain
+deny	practices/agent-dir.md	practices/scratch-clones.md	Edit	/repo/.agent/git/up/notes.txt	s4	-	plain
+pass	-	-	Read	/repo/src/main.c	s4	-	plain
+
+# A read whose text would reach the model cut short is denied with it instead
+deny	practices/agenda.md	-	Read	/repo/notes.big	s4	-	plain
+
+# Session directories untouched for an hour go
+-	-	-	@age	3601
+deny	languages/common.md,practices/testing.md,practices/failures.md,practices/debugging.md,languages/c.md	-	Edit	/repo/src/main.c	s5	-	plain
+-	-	-	@sessions	s5

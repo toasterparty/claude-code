@@ -11,7 +11,7 @@
 
 Where `.agent/` itself is missing, create it with `bash practices/agent-dir/ensure-layout.sh --repo <repo>`, which writes its `.gitignore` too.
 
-**Scratch expires** - a file or folder directly in `scratch/` is deleted, whole, once nothing in it has changed for 7 days, by the dashboard's runner in a project on the agent-dashboard and by `/tidy` elsewhere. Only a git repository with a remote stays, while it holds unapplied work, as `Lifetime` in `practices/scratch-clones.md` defines it. So keep one task's files in one folder, and before the session ends move what a later one needs into `doc/` or `scripts/`.
+**Scratch expires** - a file or folder directly in `scratch/` is deleted, whole, once nothing in it has changed for 14 days, by the dashboard's runner in a project on the agent-dashboard and by `/tidy` elsewhere. Only a git repository with a remote stays, while it holds unapplied work, as `Lifetime` in `practices/scratch-clones.md` defines it. So keep one task's files in one folder, and before the session ends move what a later one needs into `doc/` or `scripts/`.
 
 **Finished work leaves `doc/`** - once the work a doc in `doc/work/` serves is closed, move what still holds into its subject's doc and archive the rest: with `agent-dashboard doc archive <path>` in a project on the agent-dashboard, and by moving it to `doc/_archive/` elsewhere.
 
